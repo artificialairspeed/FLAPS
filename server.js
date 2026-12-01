@@ -96,14 +96,15 @@ app.use((req, res, next) => {
 });
 
 // Cache control for static assets
-app.use(express.static(path.join(__dirname, "public"), {
+app.use(express.static(path.join(__dirname, "dist"), {
+  index: false,
   maxAge: process.env.NODE_ENV === "production" ? "1y" : 0,
   etag: true,
   lastModified: true
 }));
 
 app.get(["/room/:roomId", "/"], (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(path.join(__dirname, "dist", "index.html"));
 });
 
 const rooms = new Map();

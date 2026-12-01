@@ -9,3 +9,6 @@ coverage/
 
 # Persisted room state (contains moderator keys; local runtime state only)
 .rooms-state.json
+dist/
+test-results/
+playwright-report/
