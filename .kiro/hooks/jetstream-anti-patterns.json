@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Jetstream Anti-Pattern Check",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(tsx?|jsx?|s?css)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file was just saved. Review it for the following Jetstream anti-patterns and warn (do not fail) if any are found:\n\n1. **Inline styles** — `style={{ }}` used directly on elements. Prefer Jetstream styled-components or theme tokens.\n2. **Raw layout divs** — bare `<div>` used for layout (flex, grid, spacing). Prefer Jetstream layout primitives or styled wrappers.\n3. **Hardcoded color values** — hex (#fff), rgb(), or named colors (e.g. 'white', 'blue') used directly in styles or props. Prefer Jetstream theme color tokens (e.g. `theme.colors.namedColors.white`).\n4. **Hardcoded spacing values** — pixel or rem values hardcoded in styles. Prefer Jetstream spacing tokens.\n\nFor each violation found, report:\n- The line or pattern where it occurs\n- Why it is a Jetstream anti-pattern\n- The recommended Jetstream alternative\n\nDo not block or fail. These are warnings only. If no violations are found, say nothing."
+      }
+    }
+  ]
+}

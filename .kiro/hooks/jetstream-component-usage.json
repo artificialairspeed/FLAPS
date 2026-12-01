@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Jetstream Component Usage Check",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(tsx|jsx)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file was just saved. Review it for cases where a Jetstream component should be used instead of a native HTML element or a third-party alternative. Warn (do not fail) if any are found:\n\n1. **Native buttons** — `<button>` used directly. Prefer `<Button>`, `<IconButton>`, or `<StylelessButton>` from `@jetstream/core`.\n2. **Native inputs** — `<input>` or `<textarea>` used directly. Prefer `<Input>` or `<TextArea>` from `@jetstream/core`.\n3. **Native select** — `<select>` used directly. Prefer `<Dropdown>` from `@jetstream/core`.\n4. **Native checkboxes/radios** — `<input type=\"checkbox\">` or `<input type=\"radio\">`. Prefer `<Checkbox>` or `<Radio>` from `@jetstream/core`.\n5. **Deprecated prop patterns** — e.g. `buttonType=\"small\"` on `IconButton` (deprecated, use `compact`), or `CompactButton` from `@jetstream/tables` (deprecated, use `IconButton` with `width={24} height={24}`).\n\nFor each violation, report the element or prop used, why it should not be used, and the recommended Jetstream replacement.\n\nDo not block or fail. These are warnings only. If no violations are found, say nothing."
+      }
+    }
+  ]
+}

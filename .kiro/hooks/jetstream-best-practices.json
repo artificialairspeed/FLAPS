@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Jetstream Best Practices Check",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(tsx|jsx)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file was just saved. Review it for Jetstream best practice violations and warn (do not fail) if any are found:\n\n1. **Missing aria labels on interactive icons** — `<Icon>` components used interactively without being wrapped in `<IconButton>` (which handles accessibility). Standalone interactive icons violate accessibility requirements.\n2. **Theme used outside ThemeProvider** — `useTheme()` called in a component not wrapped by a Jetstream `ThemeProvider`. The theme will fall back to defaults and styling will be broken.\n3. **Dark mode hardcoding** — styles or classes that only work in one theme (e.g. hardcoded `color: white` that would be invisible in light mode). Prefer theme tokens that adapt to both themes.\n4. **Missing BreakpointProvider** — components using `useBreakpoint()` without a `BreakpointProvider` ancestor.\n5. **Direct DOM manipulation** — `document.querySelector` or `document.getElementById` used to interact with Jetstream components. Prefer refs via `forwardRef` patterns.\n\nFor each violation, report what was found, why it is a problem, and the Jetstream-recommended approach.\n\nDo not block or fail. These are warnings only. If no violations are found, say nothing."
+      }
+    }
+  ]
+}
