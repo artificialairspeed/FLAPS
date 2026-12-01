@@ -91,8 +91,25 @@ Verification at each phase: `npm test` green. At the end: a manual run with two 
 
 ## 8. Design reference (from user screenshots of the "TRIO" Jetstream app)
 
-The user supplied 7 screenshots of an internal Jetstream React app (TRIO). They were shared in chat, not
-saved to disk; if image files appear in `docs/design-reference/`, use them too. Written description:
+The user supplied screenshots of an internal Jetstream React app (TRIO). They are in
+`docs/design-reference/` (01–07 are app pages; 08–09 are Chrome DevTools "CSS overview" captures of the
+same app). File names are descriptive but were assigned by capture order; trust the image content.
+
+**Measured palette and type (from 08/09).** Use these to pick the matching Jetstream theme tokens; do not
+hardcode the hex values in app code.
+
+| Role | Values seen |
+| --- | --- |
+| Backgrounds | `#ffbf00` (primary button yellow), `#7b8b90` (disabled gray), `#34495e` (content panel), `#2b3d4f`, `#213346` (side nav / darker surfaces), `#15273f` (page background) |
+| Text | `#ffffff`, `#bdc7c9` (muted), `#83bbf1` (light-blue links / active / accents), `#808080`, `#2b3d4f`, `#213346`, `#000000` |
+| Fills (icons) | `#ffffff`, `#83bbf1`, `#000000` |
+| Borders | `#eeeeee`, `#ffbf00`, `#bdc7c9`, `#83bbf1` (secondary button outline), `#7b8b90` |
+| Font | `"Open Sans", open-sans, sans-serif` |
+| Sizes / line heights | 16px/24px body (most common), 12px/18px small labels and table headers, 20px, 28px and 32px titles |
+| Weights | 400, 600, 700 |
+| Breakpoints in use | 743/744px, 1439/1440px; theme follows `prefers-color-scheme` (dark here) |
+
+Written description of 01–07:
 
 **Shell**
 - Dark theme throughout. Page background is a deep navy. A slightly lighter slate-blue content panel holds
