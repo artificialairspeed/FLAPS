@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { RoomController, type RoomSocket } from '../room/RoomController';
@@ -9,7 +10,9 @@ type Handler = (...args: unknown[]) => void;
 
 function createFakeSocket() {
   const handlers: Record<string, Handler[]> = {};
-  const socket: RoomSocket & { trigger(event: string, ...args: unknown[]): void } = {
+  const emitted: { event: string; payload: unknown }[] = [];
+  const socket: RoomSocket & { emitted: typeof emitted; trigger(event: string, ...args: unknown[]): void } = {
+    emitted,
     connected: true,
     on(event: string, cb: Handler) {
       (handlers[event] ||= []).push(cb);
@@ -17,7 +20,9 @@ function createFakeSocket() {
     off(event: string) {
       delete handlers[event];
     },
-    emit() {},
+    emit(event: string, payload?: unknown) {
+      emitted.push({ event, payload });
+    },
     trigger(event: string, ...args: unknown[]) {
       (handlers[event] || []).forEach((cb) => cb(...args));
     },
@@ -62,6 +67,7 @@ function boot(path: string, state: RoomState) {
   controller.start();
   render(<App controller={controller} />);
   act(() => socket.trigger('room:state', state));
+  return socket;
 }
 
 describe('Board', () => {
@@ -92,6 +98,32 @@ describe('Board', () => {
     expect(screen.getByText('Away')).toBeInTheDocument();
   });
 
+  // The PBT harness reads raw attributes for speed; these pin the real accessible
+  // names with role queries and click through user-event's pointer-events check.
+  it('names the deck buttons, final-point segments and queue actions, and takes pointer clicks on them', async () => {
+    const socket = boot('/room/ABC?mod=key', roomState(true));
+    const user = userEvent.setup();
+    const deck = screen.getByRole('group', { name: 'Voting deck' });
+    for (const name of ['1', '2', '3', '5', '8', '❓', '☕']) {
+      expect(within(deck).getByRole('button', { name })).toBeEnabled();
+    }
+    const finals = screen.getByRole('radiogroup', { name: 'Final points selection' });
+    expect(within(finals).getAllByRole('radio').map((r) => r.textContent)).toEqual(['1', '2', '3', '5', '8']);
+    for (const name of ['1', '2', '3', '5', '8']) {
+      expect(within(finals).getByRole('radio', { name })).toBeInTheDocument();
+    }
+    const pending = screen.getByRole('list', { name: 'Stories needing an estimate' });
+    const done = screen.getByRole('list', { name: 'Stories with a finalized estimate' });
+    expect(within(pending).getByRole('button', { name: 'Vote' })).toBeDisabled();
+    await user.click(within(deck).getByRole('button', { name: '5' }));
+    expect(socket.emitted).toContainEqual({ event: 'vote:set', payload: { roomId: 'ABC', vote: '5' } });
+    await user.click(within(done).getByRole('button', { name: 'Re-Vote' }));
+    expect(socket.emitted.map((m) => m.event)).toContain('storyQueue:revote');
+    await user.click(within(done).getByRole('button', { name: 'Delete story' }));
+    expect(socket.emitted).toContainEqual({ event: 'storyQueue:remove', payload: { roomId: 'ABC', storyId: 's2' } });
+    await user.click(within(pending).getByRole('button', { name: 'Edit story' }));
+    expect(screen.getByRole('button', { name: /Save/ })).toBeInTheDocument();
+  });
   it('hides facilitator controls for a participant', () => {
     boot('/room/ABC', roomState(false));
 
