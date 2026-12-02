@@ -67,8 +67,15 @@ export function AppShell() {
               <Link key="root" href="/">
                 FLAPS
               </Link>,
-              // Breadcrumbs styles the last anchor as the current page.
-              <Link key="current" href={roomId ? `/room/${encodeURIComponent(roomId)}` : '/'} aria-current="page">
+              // Breadcrumbs styles the last anchor as the current page. The current
+              // crumb does not navigate (plan A9: a plain label); its href is the full
+              // current URL so it never drops the facilitator's ?mod= key.
+              <Link
+                key="current"
+                href={`${window.location.pathname}${window.location.search}`}
+                aria-current="page"
+                onClick={(e) => e.preventDefault()}
+              >
                 {roomId ? `Room ${roomId}` : 'New Room'}
               </Link>,
             ]}
