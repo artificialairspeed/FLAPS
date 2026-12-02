@@ -305,7 +305,13 @@ function unmatchedStoryId(room) {
       { weight: 3, arbitrary: arbitraryInvalidStoryId() },
       { weight: 1, arbitrary: unknownStoryId(ids) }
     )
-    .filter((candidate) => !ids.includes(coerceStoryId(candidate)));
+    .filter(
+      (candidate) =>
+        !ids.includes(coerceStoryId(candidate)) &&
+        // A foreign activeStoryId is outside the queue too; matching it would
+        // legitimately reset the active slot, so it is not "unmatched".
+        coerceStoryId(candidate) !== room.activeStoryId
+    );
 }
 
 // ---------------------------------------------------------------------------
