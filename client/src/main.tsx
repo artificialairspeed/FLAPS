@@ -2,9 +2,12 @@ import '@jetstream/assets/reset.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { RoomController } from './room/RoomController';
+import { createSocket } from './room/socket';
 
-// Placeholder until FEAT-002 introduces RoomController (created once, outside React).
-const controller = null;
+// Created and started once, outside React (decision A4).
+const controller = new RoomController({ socket: createSocket() });
+controller.start();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

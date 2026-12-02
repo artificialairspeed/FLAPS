@@ -33,32 +33,35 @@ Baseline: 24 test files, 186 tests, all passing.
 
 ## 4. UI mapping (index.html + app.js → Jetstream)
 
-Component names come from the 5.4 manifest. Exact props get confirmed against
-`manifests/5.4.json` while implementing each piece.
+Verified against the installed `node_modules/@jetstream/*` 5.4.1 type declarations (final authority) and
+`manifests/5.4.json`. Implemented in `client/src/components/`.
 
-| FLAPS UI today | Jetstream component |
-| --- | --- |
-| `<header>` brand + room bar | `Header` / `BrandLogo` (core), `Pane` for layout |
-| Emoji `<select>` (24 options) | `Dropdown` |
-| Name `<input>`, Jira #, Story title | `Label` + `Input` |
-| Create Room / Join / Reveal / Clear | `Button` (variants primary/secondary) |
-| Share participant link | `Button` + clipboard; confirmation via toast |
-| Section cards (Story, Vote, Users) | `Card` (or `SectionBar` + `Pane`) |
-| `.pill` status text | `Badge` or `Tag` |
-| Voting deck buttons (active state) | `ToggleButtonGroup` / `ToggleButton` |
-| Final points chips (radiogroup) | `RadioGroup` + `Radio`, or `SegmentedControl` |
-| Story queue (pending / done groups) | `Accordion` or `CollapsibleSection` + `List`; per-story `Card` |
-| Queue item actions (set active, edit, revote, delete) | `IconButton`, `DestructiveIconButton`, `Tooltip` |
-| Inline story edit | `Input` in the card; `Textarea` if needed |
-| Delete confirmation (new, optional) | `Modal` |
-| Users list grouped by role/vote | `List` or `DataTable` |
-| Vote metrics / final chip | `Chip` / `Badge` |
-| Toasts (`showToast`) | `Toast` / `ToastPortal` + `ToastProvider` |
-| Reconnect / error banner | `InlineNotification` / `StatusMessage` |
-| Loading state on buttons | `Button` loading prop (verify) or `ProgressSpinner` |
-| Footer (logos, GitHub link) | `Pane` + `LinkCss`; images via `img` if Jetstream has no image component |
+| FLAPS UI | Jetstream component and props | Notes |
+| --- | --- | --- |
+| Shell (brand, nav) | `SideNav id="flaps-nav" productName="FLAPS" height={100}` (controlled `expanded`), `beforePrimarySlot` = joined user's emoji + name with `Icon name="user-01-solid"`, one `NavOption id="nav-room" label="Estimation Room" icon={{ iconName: 'list' }} active expanded` | `useBanner` default renders the Southwest `BrandLogo`. `NavOption` reads its own `expanded` prop, so it is passed explicitly. `height` defaults to 70 (vh). |
+| Page header | `Breadcrumbs links={[<Link href="/">FLAPS</Link>, <Link href="/room/ID" aria-current="page">Room ID</Link>]}`, `Header level={1}` | Breadcrumbs styles the last `a` as the current page, so both items are `Link`s. |
+| Room bar | `Dropdown id="emoji" label="Choose your emoji" options value onChange`, `Input id="name" label="Your Name" maxLength={20} autoComplete="name"`, `Button id="createRoomBtn"/"joinBtn" buttonType="primary" isLoading loadingText="Loading..."`, `Button id="shareParticipantBtn" buttonType="secondary" iconName="link-03" iconPosition="left"` | Visibility, enabled state and labels come only from `snap.controls`. `Input` has its own visible `label`, so no `Label`. |
+| Content panel | `Tabs tabs={[{ tabTitle: 'Estimate', content: <ContentAreaContainer><Board/></ContentAreaContainer> }]}` | One folder tab joined to the slate (`steel400`) panel. |
+| Section headings + status pills | `Header level={2}` + `Chip color="blue"\|"green"\|"yellow"` (pill kind `''`/`good`/`warn`) | `Chip status` is deprecated in 5.4; `color` is used. |
+| Counts (queue groups, users) | `Badge num={n} maxNumberShown={99}` | |
+| Add story form | `Input id="jiraNumber" label="Jira Number" placeholder="Jira #" maxLength={12}` (sanitized, caret restored in a layout effect), `Button id="addToQueueBtn" buttonType="primary" iconName="plus" iconPosition="left"` "Add Story To Queue", `Input id="storyTitle" label="Story Title" maxLength={100}` | Facilitator only. |
+| Queue groups | `Header level={4}` + `Badge`, a labelled `ul` of `Card id status={active ? 'selected' : undefined}` | Both groups stay visible. Empty texts use `Text`. |
+| Queue actions | `DestructiveIconButton customIcon={<Icon name="trash-01-line" aria-label="Delete story" role="img"/>}`, `IconButton buttonType="secondary" customIcon={<Icon name="edit-02-line" aria-label="Edit story" role="img"/>}`, `Button buttonType="primary"` "Vote", `Button buttonType="secondary" iconName="refresh-cw-02" iconPosition="left"` "Re-Vote", final value `Chip color="blue"` "Final N" | `customIcon` keeps `iconName` unset, so `Button` does not force `aria-label="<icon> button"`. Delete is immediate (no `Modal`). |
+| Inline edit | two `Input`s + `Button buttonType="primary"` "Save" + `Button buttonType="tertiary"` "Cancel" | Enter in either field saves. |
+| Export | `Button buttonType="secondary" iconName="download-01" iconPosition="left"` "Export .md" / "Export .pdf", disabled when the queue is empty | |
+| Voting deck | `ToggleButtonGroup label="Voting deck" toggles=[{ id: 'vote-i', label, selected, disabled, showIndicator: false, onChange }]` | Toggles render `button aria-pressed`. |
+| Reveal / Clear | `Button id="revealBtn" buttonType="primary"`, `Button id="clearBtn" buttonType="secondary"` "Clear / Revote" | Facilitator only. |
+| Results | `dl` metrics row (exception, section 9); values in `Text`, final value in `Chip color="blue"` | No stat primitive in 5.4. |
+| Final points | `SegmentedControl aria-label="Final points selection" buttons=[{ id: 'final-<v>', children: v }] value disabled onChange` | `role="radiogroup"` with `role="radio"` segments; `value=""` means none selected. |
+| Users | `DataTable aria-label="Connected users" consolidated` > `DataTableHeader` (User, Role, Vote) > `DataTableRow ariaRowLabel={userAriaLabel(...)}` > `DataTableColumn`; Away = `Chip color="yellow"` | No pagination (rooms are small). |
+| Toasts | `ToastPortal toasts=[{ id, messageType, children, visible, duration: 4, overridePersistentType: true, onClose }]` from the controller snapshot | `overridePersistentType` lets error/warning toasts auto-dismiss as before. No `ToastProvider`. |
+| Reconnect failure | `InlineNotification id="reconnect-failed" messageType="error" visible` | Only while `snap.reconnectFailed`. |
+| Footer | `footer` + `img` + `Link` | `Link` (styled `a`) is exported from core but missing from the manifest. |
+| Providers | `BreakpointProvider` > `SWAThemeProvider theme="jetstream" forceDark` > `AppContainer` | `SWAThemeProvider` calls `useBreakpoint()`. |
 
-Known gaps (need a decision, see section 7): footer, page grid layout, and the deck's card look.
+Manifest gaps: `AppContainer`, `ContentAreaContainer`, `Link`, `Text`, `ToastProvider` are exported but absent
+from `5.4.json`. Jetstream `Button` fills its container (`width: 100%`), so buttons inside flex rows sit in a
+`shrink-0` wrapper (section 9).
 
 ## 5. Phases
 
@@ -160,4 +163,26 @@ Written description of 01–07:
 
 ## 9. Layout exceptions (plain elements where Jetstream has no primitive)
 
-To be filled in by the implementer.
+Every entry uses only Jetstream utility classes (from `@jetstream/themes`) and `var(--colors-*)` tokens in
+`client/src/styles/app.css`. No inline styles, no hex/rgb/px values.
+
+| Element | Where | Why no primitive | Classes / tokens |
+| --- | --- | --- | --- |
+| `div` main column | `AppShell.tsx`, sibling of `SideNav` inside `AppContainer` (which is `display: flex` from md up) | No page-frame primitive; `Pane` is a drawer | `flaps-main` (flex 1, min-width 0, own vertical scroll) |
+| `main` | `AppShell.tsx`, holds breadcrumbs, title, room bar, tabs, footer | Landmark element; no primitive | `flex flex-col gap-4 px-24 pt-24 pb-16` |
+| `div` user slot | `AppShell.tsx` `beforePrimarySlot` (icon + emoji + name) | Slot content is free-form | `flex items-center gap-2 px-16 py-8`, `truncate` |
+| `div role="group"` room bar row and field wrappers | `RoomBar.tsx` | No toolbar/form-row primitive | `flex flex-wrap items-end gap-4`; field widths `w-128`, `w-xs` |
+| `div` button slots | around each `Button` in flex rows (`RoomBar`, `StoryPanel`, `StoryCard`, `StoryEditForm`, `VotePanel`) | `Button` is `width: 100%` and has no `className`/`fullWidth={false}` sizing to opt out | `shrink-0` |
+| `div` grid row and columns | `Board.tsx` | Grid is AppContainer global classes, not a component | `grid__row`, `grid__column-5/4/3`, `grid__column-12--md`/`-6--md`, `grid__column-12--sm` |
+| `section` + header row | `StoryPanel`, `VotePanel`, `UsersPanel`, queue groups (`aria-labelledby` on a `span id` inside `Header`, since `Header` has no `id`) | `Card`/`SectionBar` do not match the TRIO panel look | `flex flex-col gap-4`; header row `flex items-center justify-between gap-2` |
+| `span aria-live="polite"` | around status `Chip`s (`StatusChip.tsx`) and count `Badge`s | `Chip`/`Badge` have no live-region prop | none |
+| `div` story form rows | `StoryPanel.tsx` (Jira # + Add button; title) | No form-row primitive | `flex flex-col gap-3`, `flex flex-wrap items-end gap-3`, `w-160` |
+| `ul` / `li` | queue groups in `StoryPanel.tsx` | Jetstream `List` renders only `listType`/`children` and drops `aria-label`, which names each group ("Stories needing an estimate", "Stories with a finalized estimate") | `list-none m-0 p-0 flex flex-col gap-2` |
+| `div`/`span` card body and action row | `StoryCard.tsx` | `Card` has no layout slots for a title block plus actions | `flex items-center justify-between gap-3`, `flex flex-col min-w-0`, `truncate`, `text-sm font-semibold text-gray-600`, actions `flex items-center gap-2 shrink-0`, chip `shrink-0 whitespace-nowrap` |
+| `div` inline-edit rows | `StoryEditForm.tsx` | No form-row primitive | `flex flex-col gap-3`, `flex flex-wrap items-end gap-3`, `w-160`, `flex-1 min-w-48`, `flex items-center gap-2` |
+| `div role="group"` export group + label `span` | `StoryPanel.tsx` | No button-group primitive | `flex flex-wrap items-center gap-2`; label `text-sm uppercase font-semibold text-gray-600` |
+| `div` reveal/clear row, finalize block, label `span` | `VotePanel.tsx` | No button-group primitive | `flex flex-wrap items-center gap-2`, `flex flex-col gap-2`, `text-sm uppercase font-semibold text-gray-600` |
+| `dl` / `div` / `dt` / `dd` metrics row | `MetricsRow.tsx` | No stat/metrics primitive in 5.4 (TRIO summary row: label over value, thin vertical dividers) | `flex flex-wrap m-0`, cells `flex flex-col gap-1 px-16 py-4`, dividers `border-l border-solid flaps-divider` (`var(--colors-gray600)`), label `text-xs uppercase font-semibold text-gray-600`, value in `Text` |
+| `span` user cell | `UsersPanel.tsx` (emoji `aria-hidden`, name, Away chip) | Cell content is free-form | `flex items-center gap-2` |
+| `footer`, `div`, `span`, `img` | `AppFooter.tsx` (app icon, Kiro and GitHub logos) | No footer or image component | `flex flex-wrap items-center justify-between gap-4 mt-16 pt-16 border-t border-solid flaps-divider`; images `w-24 h-24`, `w-20 h-20 rounded` |
+| clipboard fallback `textarea` | `RoomController.copyToClipboard` (created with `document.createElement`, removed right after `execCommand('copy')`) | Not rendered UI; legacy clipboard path | `style.position = 'fixed'`, `style.opacity = '0'` set programmatically |

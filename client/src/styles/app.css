@@ -1,0 +1,16 @@
+/*
+ * Rules no Jetstream utility class covers. Only var(--colors-*) values;
+ * spacing and layout come from utility classes in the components.
+ */
+
+/* Thin dividers (TRIO: gray600 under forceDark). */
+.flaps-divider {
+  border-color: var(--colors-gray600);
+}
+
+/* Main column fills the space next to the SideNav and scrolls on its own. */
+.flaps-main {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow-y: auto;
+}
