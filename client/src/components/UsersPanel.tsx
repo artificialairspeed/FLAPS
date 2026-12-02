@@ -43,7 +43,13 @@ export function UsersPanel() {
       <DataTable aria-label="Connected users" consolidated>
         <DataTableHeader dataTableHeaderOptions={HEADER_OPTIONS} />
         {rows.map(({ user, role, key }) => (
-          <DataTableRow key={key} id={`user-${key}`} ariaRowLabel={userAriaLabel(user, phase, role)}>
+          <DataTableRow
+            key={key}
+            id={`user-${key}`}
+            // ariaRowLabel only names the expand button; aria-label names the row itself.
+            aria-label={userAriaLabel(user, phase, role)}
+            ariaRowLabel={userAriaLabel(user, phase, role)}
+          >
             <DataTableColumn>
               <span className="flex items-center gap-2">
                 {user.emoji ? <span aria-hidden="true">{user.emoji}</span> : null}

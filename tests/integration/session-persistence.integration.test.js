@@ -7,9 +7,9 @@
  * than individual functions. They drive the exported server handlers with a
  * fake-socket harness (the established pattern in server.exploration.test.js)
  * to simulate join -> vote -> background disconnect -> (cross the grace
- * boundary with fake timers) -> return, and they drive the real client code
- * (public/app.js) under jsdom to assert the connection pill / toast visual
- * feedback across a transient lapse.
+ * boundary with fake timers) -> return, and they drive the real React client
+ * (client/src/test/harness.tsx) under jsdom to assert the connection pill /
+ * toast visual feedback across a transient lapse.
  *
  * Covered scenarios (from design.md -> Testing Strategy -> Integration Tests):
  *  1. Participant: joins, votes, backgrounds past the heartbeat, returns within
@@ -30,12 +30,9 @@ import {
   expect,
   beforeEach,
   afterEach,
-  beforeAll,
   vi,
 } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { screen } from '@testing-library/react';
 
 import {
   rooms,
@@ -47,8 +44,14 @@ import {
   handleDisconnect,
   DISCONNECT_GRACE_MS,
 } from '../../server.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import {
+  bootApp,
+  clearToasts,
+  createFakeSocket,
+  disposeAll,
+  pillText,
+  toastMessages,
+} from '../../client/src/test/harness.tsx';
 
 /**
  * Minimal fake Socket.IO server socket, matching the harness used across the
@@ -223,77 +226,55 @@ describe('Integration (server): full disconnect/reconnect session flows', () => 
 });
 
 // ---------------------------------------------------------------------------
-// Client-driven visual feedback under jsdom (real client code from app.js)
+// Client-driven visual feedback under jsdom (the real React client)
 // ---------------------------------------------------------------------------
 
 const CLIENT_ROOM = 'INTEGUI';
 
-/** A minimal, controllable stand-in for the Socket.IO client socket. */
-function createFakeClientSocket() {
-  const handlers = {};
-  return {
-    connected: false,
-    sent: [],
-    on(event, cb) {
-      (handlers[event] ||= []).push(cb);
-    },
-    off(event) {
-      delete handlers[event];
-    },
-    emit(event, payload) {
-      this.sent.push({ event, payload });
-    },
-    // test-only: simulate an incoming (server/transport) event
-    __trigger(event, ...args) {
-      (handlers[event] || []).forEach((cb) => cb(...args));
-    },
-  };
-}
-
-function toastCount() {
-  return document.querySelectorAll('.toast').length;
-}
-
 describe('Integration (client): connection pill visual feedback across a transient lapse', () => {
   let fakeSocket;
-
-  beforeAll(async () => {
-    // Inject the real application DOM so app.js can wire up its handlers.
-    const html = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'index.html'), 'utf-8');
-    const bodyInner = html
-      .replace(/[\s\S]*<body[^>]*>/i, '')
-      .replace(/<\/body>[\s\S]*/i, '');
-    document.body.innerHTML = bodyInner;
-
-    // Land on a participant room URL (no ?mod=) so the client treats us as a
-    // returning participant on connect.
-    window.history.replaceState({}, '', `/room/${CLIENT_ROOM}`);
-
-    // Seed a prior joined session so the reconnection path engages on connect.
-    sessionStorage.setItem('flaps_room_id', CLIENT_ROOM);
-    sessionStorage.setItem(`flaps_joined_${CLIENT_ROOM}`, 'true');
-    sessionStorage.setItem('flaps_user_name', 'Ada');
-
-    // Mock the Socket.IO factory to return our controllable fake socket.
-    fakeSocket = createFakeClientSocket();
-    globalThis.io = () => fakeSocket;
-    window.io = globalThis.io;
-
-    // Load the real client code. app.js is now an ES module (it imports the
-    // session state machine), so load it via dynamic import AFTER the DOM,
-    // URL, storage, and io globals above are in place. Its top-level wiring
-    // runs on import, just as the previous eval did.
-    await import('../../public/app.js');
-  });
+  let app;
 
   beforeEach(() => {
-    document.querySelectorAll('.toast').forEach((t) => t.remove());
+    // Land on a participant room URL (no ?mod=) with a prior joined session
+    // seeded, so the client treats us as a returning participant on connect.
+    fakeSocket = createFakeSocket();
+    app = bootApp({
+      path: `/room/${CLIENT_ROOM}`,
+      session: {
+        flaps_room_id: CLIENT_ROOM,
+        [`flaps_joined_${CLIENT_ROOM}`]: 'true',
+        flaps_user_name: 'Ada',
+      },
+      socket: fakeSocket,
+    });
+
+    // The server confirms the resumed membership. The React UI renders the
+    // room board (and the mode pill inside it) once a room:state arrives; the
+    // old markup kept a hidden pill in the page from the start.
+    fakeSocket.connected = true;
+    fakeSocket.__trigger('room:state', {
+      roomId: CLIENT_ROOM,
+      deck: ['1', '2', '3', '5', '8', '?', '☕'],
+      phase: 'voting',
+      story: { number: '', title: 'Add Story to Queue', finalPoints: null },
+      storyQueue: [],
+      activeStoryId: null,
+      users: { ada: { name: 'Ada', emoji: '', vote: null, isModerator: false, connected: true } },
+      youAreModerator: false,
+      myId: 'ada',
+      mySocketId: 'sock-ada',
+    });
+    clearToasts(app.controller);
+  });
+
+  afterEach(() => {
+    disposeAll();
   });
 
   it('pill reflects Disconnected -> Reconnected without spamming toasts, and the main UI stays intact (2.2)', () => {
-    const modePill = document.getElementById('modePill');
-    const main = document.querySelector('main');
-    expect(modePill).toBeTruthy();
+    const main = screen.getByRole('main');
+    expect(pillText('modePill')).toBe('Participant');
     expect(main).toBeTruthy();
 
     // 1) A backgrounding-induced lapse: a single disconnect followed by several
@@ -301,23 +282,24 @@ describe('Integration (client): connection pill visual feedback across a transie
     //    and NO toasts should be spammed.
     fakeSocket.connected = false;
     fakeSocket.__trigger('disconnect', 'transport close');
-    expect(modePill.textContent).toBe('Disconnected');
-    expect(toastCount()).toBe(0);
+    expect(pillText('modePill')).toBe('Disconnected');
+    expect(toastMessages()).toHaveLength(0);
 
     fakeSocket.__trigger('connect_error', new Error('xhr poll error'));
     fakeSocket.__trigger('connect_error', new Error('xhr poll error'));
     fakeSocket.__trigger('connect_error', new Error('xhr poll error'));
-    expect(toastCount()).toBe(0);
+    expect(toastMessages()).toHaveLength(0);
 
-    // 2) Recovery: the transport reconnects. updateReconnectionStatus flips the
-    //    pill Disconnected -> Reconnected, and still no toast is surfaced.
+    // 2) Recovery: the transport reconnects. The pill flips
+    //    Disconnected -> Reconnected, and still no toast is surfaced.
     fakeSocket.connected = true;
     fakeSocket.__trigger('connect');
-    expect(modePill.textContent).toBe('Reconnected');
-    expect(toastCount()).toBe(0);
+    expect(pillText('modePill')).toBe('Reconnected');
+    expect(toastMessages()).toHaveLength(0);
 
     // 3) The main UI stays intact across the lapse (not torn down).
-    expect(document.querySelector('main')).toBeTruthy();
+    expect(screen.getByRole('main')).toBe(main);
+    expect(screen.getByRole('heading', { level: 2, name: 'Story' })).toBeInTheDocument();
     expect(document.getElementById('modePill')).toBeTruthy();
   });
 });

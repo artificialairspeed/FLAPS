@@ -34,7 +34,8 @@ function QueueSection({ id, title, listLabel, emptyText, stories, state, editing
         {stories.length ? (
           stories.map((story) => (
             <li key={story.id}>
-              {editingStoryId === story.id ? (
+              {/* A story without an id must never match the idle editingStoryId (null). */}
+              {editingStoryId !== null && editingStoryId === story.id ? (
                 <StoryEditForm story={story} />
               ) : (
                 <StoryCard story={story} state={state} />

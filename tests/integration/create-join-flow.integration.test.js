@@ -7,12 +7,10 @@
  * individual functions. They combine two harnesses, following the established
  * patterns in this repo:
  *
- *   - The real client wiring (Session_State_Machine + the single render() +
- *     the socket event handlers) is loaded under jsdom by dynamically importing
- *     public/app.js AFTER seeding the DOM, URL, storage, and a controllable fake
- *     io() socket — exactly as public/app.unit.test.js and
- *     public/app.exploration.test.js do. `vi.resetModules()` lets each flow boot
- *     a fresh client (a "page load") with its own URL/storage.
+ *   - The real React client (RoomController + Session_State_Machine + the
+ *     Jetstream UI) is booted under jsdom with client/src/test/harness.tsx
+ *     AFTER seeding the URL and storage, around a controllable fake socket.
+ *     Each `bootApp()` is a fresh "page load" with its own URL/storage.
  *   - The real server handlers (server.js) drive the resume role/vote
  *     preservation assertions with a fake-socket harness and fake timers, as in
  *     session-persistence.integration.test.js. Feeding `makeRoomState(...)`
@@ -35,14 +33,10 @@ import {
   describe,
   it,
   expect,
-  beforeAll,
-  beforeEach,
   afterEach,
   vi,
 } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { screen } from '@testing-library/react';
 
 import {
   rooms,
@@ -53,47 +47,21 @@ import {
   handleDisconnect,
   DISCONNECT_GRACE_MS,
 } from '../../server.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import {
+  activate,
+  bootApp,
+  clearToasts,
+  createFakeSocket,
+  disposeAll,
+  pillText,
+  selectedEmoji,
+  toastMessages,
+  typeInto,
+} from '../../client/src/test/harness.tsx';
 
 // ---------------------------------------------------------------------------
 // Harness helpers
 // ---------------------------------------------------------------------------
-
-// The <body> of the real app, injected so app.js can wire up its handlers.
-let bodyInner;
-
-beforeAll(() => {
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'index.html'), 'utf-8');
-  bodyInner = html
-    .replace(/[\s\S]*<body[^>]*>/i, '')
-    .replace(/<\/body>[\s\S]*/i, '');
-});
-
-/** A minimal, controllable stand-in for the Socket.IO *client* socket. */
-function createFakeClientSocket() {
-  const handlers = {};
-  return {
-    connected: false,
-    sent: [],
-    on(event, cb) {
-      (handlers[event] ||= []).push(cb);
-    },
-    off(event) {
-      delete handlers[event];
-    },
-    emit(event, payload) {
-      this.sent.push({ event, payload });
-    },
-    connect() {
-      this.connected = true;
-    },
-    // test-only: simulate an incoming (server/transport) event
-    __trigger(event, ...args) {
-      (handlers[event] || []).forEach((cb) => cb(...args));
-    },
-  };
-}
 
 /** A minimal fake Socket.IO *server* socket (server-handler harness). */
 function makeServerSocket(id, data = {}) {
@@ -116,71 +84,33 @@ function makeServerSocket(id, data = {}) {
 }
 
 let fakeSocket;
+let app;
+
+afterEach(() => {
+  disposeAll();
+});
 
 /**
- * This jsdom build provides `sessionStorage` but not `localStorage`. The client
- * is designed to persist durable identity and remembered defaults in
- * `localStorage`, so install a small in-memory polyfill to exercise that real
- * path end-to-end (app.js reads the bare global `localStorage`).
- */
-function installLocalStorage() {
-  if (globalThis.localStorage && typeof globalThis.localStorage.clear === 'function') return;
-  const store = new Map();
-  const ls = {
-    getItem: (k) => (store.has(String(k)) ? store.get(String(k)) : null),
-    setItem: (k, v) => { store.set(String(k), String(v)); },
-    removeItem: (k) => { store.delete(String(k)); },
-    clear: () => { store.clear(); },
-    key: (i) => Array.from(store.keys())[i] ?? null,
-    get length() { return store.size; },
-  };
-  Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true });
-  try {
-    Object.defineProperty(window, 'localStorage', { value: ls, configurable: true, writable: true });
-  } catch {
-    // window may proxy to globalThis; the global definition above is sufficient.
-  }
-}
-
-/**
- * Boot a fresh client instance: reset the module registry, rebuild the DOM,
- * point the URL and storage at the desired scenario, mock io(), then import the
- * real public/app.js (its top-level wiring runs on import).
+ * Boot a fresh client instance (a "page load"): point the URL and storage at
+ * the desired scenario, then render the React app around a fake socket.
  */
 async function bootClient({ url, local = {}, session = {} }) {
-  vi.resetModules();
-  installLocalStorage();
-
-  // Fresh DOM for this "page load".
-  document.body.innerHTML = bodyInner;
-
-  // URL (create vs participant vs facilitator deep-link).
-  window.history.replaceState({}, '', url);
-
-  // Fresh storage seeded for the scenario.
-  globalThis.localStorage.clear();
-  globalThis.sessionStorage.clear();
-  for (const [k, v] of Object.entries(local)) globalThis.localStorage.setItem(k, v);
-  for (const [k, v] of Object.entries(session)) globalThis.sessionStorage.setItem(k, v);
-
-  // Controllable fake socket in place of the real Socket.IO client.
-  fakeSocket = createFakeClientSocket();
-  globalThis.io = () => fakeSocket;
-  window.io = globalThis.io;
-
-  await import('../../public/app.js');
+  fakeSocket = createFakeSocket();
+  app = bootApp({ path: url, local, session, socket: fakeSocket });
   return fakeSocket;
 }
 
-const $ = (id) => document.getElementById(id);
-const isHidden = (id) => $(id).classList.contains('hidden');
-const toastCount = () => document.querySelectorAll('.toast').length;
+/** The entry controls, by role and accessible name. */
+const nameField = () => screen.queryByLabelText('Your Name');
+const createBtn = () => document.getElementById('createRoomBtn');
+const joinBtn = () => document.getElementById('joinBtn');
+const revealBtn = () => screen.queryByRole('button', { name: 'Reveal' });
+const clearBtn = () => screen.queryByRole('button', { name: 'Clear / Revote' });
+const toastCount = () => toastMessages().length;
 
-/** Type into the Name field and fire the live `input` gate. */
-function typeName(value) {
-  const nameField = $('name');
-  nameField.value = value;
-  nameField.dispatchEvent(new Event('input', { bubbles: true }));
+/** Type into the Name field (the live gate runs on every keystroke). */
+async function typeName(value) {
+  await typeInto(nameField(), value);
 }
 
 /** Build a realistic room:state payload from the real server for a socket. */
@@ -208,18 +138,18 @@ describe('Flow 1: facilitator create -> auto-join -> refresh restores JOINED wit
     // INITIAL (fresh, no room in URL): Create is the visible pre-join control,
     // but it is gated on a non-empty name — disabled until the facilitator
     // enters a name, then enabled.
-    expect(isHidden('createRoomBtn')).toBe(false);
-    expect($('createRoomBtn').disabled).toBe(true);
-    typeName('Mod');
-    expect($('createRoomBtn').disabled).toBe(false);
+    expect(createBtn()).not.toBeNull();
+    expect(createBtn().disabled).toBe(true);
+    await typeName('Mod');
+    expect(createBtn().disabled).toBe(false);
 
     // Facilitator activates Create -> CREATING -> emits room:create.
-    $('createRoomBtn').click();
+    await activate(createBtn(), 'pointer');
     expect(fakeSocket.sent.some((m) => m.event === 'room:create')).toBe(true);
 
     // Server confirms creation -> ROOM_CREATED -> JOINED as facilitator.
     fakeSocket.__trigger('room:created', { roomId: ROOM, modKey: MODKEY });
-    expect($('createRoomBtn').textContent).toBe('Room Created');
+    expect(createBtn().textContent).toBe('Room Created');
     // The facilitator is auto-joined (room:join emitted with the clientId).
     const autoJoin = fakeSocket.sent.filter((m) => m.event === 'room:join');
     expect(autoJoin.length).toBeGreaterThanOrEqual(1);
@@ -233,13 +163,13 @@ describe('Flow 1: facilitator create -> auto-join -> refresh restores JOINED wit
 
     // JOINED (facilitator): in-session config — name/join hidden, Create shown
     // in its created configuration, and moderator controls exposed (Req 2.4).
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(true);
-    expect(isHidden('createRoomBtn')).toBe(false);
-    expect($('modePill').textContent).toBe('Facilitator');
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).toBeNull();
+    expect(createBtn()).not.toBeNull();
+    expect(pillText('modePill')).toBe('Facilitator');
     // Moderator controls (reveal/clear) are visible for the facilitator (Req 10.3).
-    expect(isHidden('revealBtn')).toBe(false);
-    expect(isHidden('clearBtn')).toBe(false);
+    expect(revealBtn()).not.toBeNull();
+    expect(clearBtn()).not.toBeNull();
   });
 
   it('refresh with a stored joined facilitator session restores JOINED with moderator controls (7.1, 2.4, 10.3)', async () => {
@@ -257,9 +187,9 @@ describe('Flow 1: facilitator create -> auto-join -> refresh restores JOINED wit
 
     // Even before the server round-trip, the restored view is in-session:
     // Create shows "Room Created", name/join hidden (never the pre-join view).
-    expect($('createRoomBtn').textContent).toBe('Room Created');
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(true);
+    expect(createBtn().textContent).toBe('Room Created');
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).toBeNull();
 
     // On connect the facilitator auto-rejoins using the stored clientId.
     fakeSocket.__trigger('connect');
@@ -273,11 +203,11 @@ describe('Flow 1: facilitator create -> auto-join -> refresh restores JOINED wit
     facSock.data.modKey = rooms.get(ROOM).moderatorKey;
     fakeSocket.__trigger('room:state', serverStateFor(ROOM, facSock));
 
-    expect($('modePill').textContent).toBe('Facilitator');
-    expect(isHidden('revealBtn')).toBe(false);
-    expect(isHidden('clearBtn')).toBe(false);
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(true);
+    expect(pillText('modePill')).toBe('Facilitator');
+    expect(revealBtn()).not.toBeNull();
+    expect(clearBtn()).not.toBeNull();
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).toBeNull();
   });
 });
 
@@ -298,20 +228,20 @@ describe('Flow 2: participant join gated on name -> JOINED -> disconnect -> quie
     await bootClient({ url: `/room/${ROOM}` });
 
     // INITIAL participant entry: Name/Join visible, Join disabled until a name.
-    expect(isHidden('name')).toBe(false);
-    expect(isHidden('joinBtn')).toBe(false);
-    expect($('joinBtn').disabled).toBe(true);
+    expect(nameField()).not.toBeNull();
+    expect(joinBtn()).not.toBeNull();
+    expect(joinBtn().disabled).toBe(true);
 
     // Whitespace-only name keeps Join disabled (Req 4.1).
-    typeName('   ');
-    expect($('joinBtn').disabled).toBe(true);
+    await typeName('   ');
+    expect(joinBtn().disabled).toBe(true);
 
     // A real name enables Join (Req 4.2).
-    typeName('Bob');
-    expect($('joinBtn').disabled).toBe(false);
+    await typeName('Bob');
+    expect(joinBtn().disabled).toBe(false);
 
     // Join -> JOINING -> emit room:join carrying the clientId.
-    $('joinBtn').click();
+    await activate(joinBtn(), 'pointer');
     const joinEmit = fakeSocket.sent.find((m) => m.event === 'room:join');
     expect(joinEmit).toBeTruthy();
     expect(typeof joinEmit.payload.clientId).toBe('string');
@@ -322,26 +252,25 @@ describe('Flow 2: participant join gated on name -> JOINED -> disconnect -> quie
     fakeSocket.__trigger('room:state', serverStateFor(ROOM, partSock));
 
     // JOINED (participant): name hidden, Create hidden, no moderator controls.
-    // Join stays visible, relabelled "Joined" and styled green (disabled).
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(false);
-    expect($('joinBtn').textContent).toBe('Joined');
-    expect($('joinBtn').classList.contains('roomCreated')).toBe(true);
-    expect($('joinBtn').disabled).toBe(true);
-    expect(isHidden('createRoomBtn')).toBe(true);
-    expect($('modePill').textContent).toBe('Participant');
-    expect(isHidden('revealBtn')).toBe(true);
+    // Join stays visible, relabelled "Joined" (disabled).
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).not.toBeNull();
+    expect(joinBtn().textContent).toBe('Joined');
+        expect(joinBtn().disabled).toBe(true);
+    expect(createBtn()).toBeNull();
+    expect(pillText('modePill')).toBe('Participant');
+    expect(revealBtn()).toBeNull();
 
     // --- Disconnect: JOINED -> DISCONNECTED, quiet single pill, no toast. ---
-    document.querySelectorAll('.toast').forEach((t) => t.remove());
+    clearToasts(app.controller);
     fakeSocket.connected = false;
     fakeSocket.__trigger('disconnect', 'transport close');
-    expect($('modePill').textContent).toBe('Disconnected');
+    expect(pillText('modePill')).toBe('Disconnected');
     expect(toastCount()).toBe(0);
     // In-session config is retained across the lapse — never reverts (Req 8.5).
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(false);
-    expect($('joinBtn').textContent).toBe('Joined');
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).not.toBeNull();
+    expect(joinBtn().textContent).toBe('Joined');
 
     // --- Quiet reconnect: repeated connect_error surface no toasts. ---
     fakeSocket.__trigger('connect_error', new Error('xhr poll error'));
@@ -361,17 +290,17 @@ describe('Flow 2: participant join gated on name -> JOINED -> disconnect -> quie
     expect(reJoin.payload).toHaveProperty('name', 'Bob');
     expect(reJoin.payload).toHaveProperty('emoji');
     expect(reJoin.payload).toHaveProperty('modKey');
-    expect($('modePill').textContent).toBe('Reconnected');
+    expect(pillText('modePill')).toBe('Reconnected');
     expect(toastCount()).toBe(0);
 
     // Server confirms the resume -> JOINED: role pill restored to Participant,
     // in-session config still intact, and no error toast surfaced.
     fakeSocket.__trigger('room:state', serverStateFor(ROOM, partSock));
-    expect($('modePill').textContent).toBe('Participant');
+    expect(pillText('modePill')).toBe('Participant');
     expect(toastCount()).toBe(0);
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(false);
-    expect($('joinBtn').textContent).toBe('Joined');
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).not.toBeNull();
+    expect(joinBtn().textContent).toBe('Joined');
   });
 
   it('server-side: a participant who votes, disconnects, and returns within grace resumes with vote + role intact (10.3)', () => {
@@ -440,9 +369,9 @@ describe('Flow 3: bootstrap RESUMING vs INITIAL with remembered defaults (7.1, 7
     // RESUMING keeps the in-session config (name hidden, Join shown as the
     // green "Joined" button) rather than the pre-join participant entry — the
     // observable signature of RESUMING.
-    expect(isHidden('name')).toBe(true);
-    expect(isHidden('joinBtn')).toBe(false);
-    expect($('joinBtn').textContent).toBe('Joined');
+    expect(nameField()).toBeNull();
+    expect(joinBtn()).not.toBeNull();
+    expect(joinBtn().textContent).toBe('Joined');
 
     // On connect the client resumes automatically (no manual Join click) by
     // re-emitting room:join with the stored clientId.
@@ -461,13 +390,13 @@ describe('Flow 3: bootstrap RESUMING vs INITIAL with remembered defaults (7.1, 7
     });
 
     // INITIAL (fresh): Create is the visible pre-join control, no room joined.
-    expect(isHidden('createRoomBtn')).toBe(false);
-    expect($('createRoomBtn').disabled).toBe(false);
-    expect($('createRoomBtn').textContent).toBe('Create Room');
+    expect(createBtn()).not.toBeNull();
+    expect(createBtn().disabled).toBe(false);
+    expect(createBtn().textContent).toBe('Create Room');
 
     // Remembered defaults are pre-filled into the Name and emoji controls.
-    expect($('name').value).toBe('Alice');
-    expect($('emoji').value).toBe('😀');
+    expect(nameField().value).toBe('Alice');
+    expect(selectedEmoji()).toBe('😀');
 
     // A fresh load performs no automatic resume (no room:join on connect).
     fakeSocket.__trigger('connect');
