@@ -1,11 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
-const SHOTS = '/Users/e113775/Applications/flaps/.agents/tasks/flaps-react-migration/screenshots';
-mkdirSync(SHOTS, { recursive: true });
+// Screenshot directory: FLAPS_E2E_SCREENSHOTS, or test-results/screenshots under the repo root.
+const SHOTS = resolve(process.env.FLAPS_E2E_SCREENSHOTS || 'test-results/screenshots');
 
-const shot = (page: Page, name: string) => page.screenshot({ path: join(SHOTS, `e2e-${name}.png`), fullPage: true });
+const shot = (page: Page, name: string) => {
+  mkdirSync(SHOTS, { recursive: true });
+  return page.screenshot({ path: join(SHOTS, `e2e-${name}.png`), fullPage: true });
+};
 
 const storyCard = (page: Page, title: string) => page.locator('[id^="story-"]').filter({ hasText: title });
 const deckButton = (page: Page, value: string) =>
@@ -101,7 +104,7 @@ test('facilitator and participant run a full estimation round', async ({ browser
   await fac.getByRole('button', { name: 'Export .pdf' }).click();
   const popup = await popupPromise;
   await expect(popup.getByText('Story Point Estimates', { exact: true })).toBeVisible();
-  await popup.screenshot({ path: join(SHOTS, 'e2e-04-report.png'), fullPage: true });
+  await shot(popup, '04-report');
   await popup.close();
   await expect(fac.getByText('✓ Report opened in a new tab')).toBeVisible();
 

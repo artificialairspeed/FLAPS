@@ -26,7 +26,7 @@ NODE_USE_SYSTEM_CA=1 npm install
 | `npm run build` | Type-checks, then builds the client into `dist/`. |
 | `npm start` | Runs `server.js`, which serves `dist/`. Run `npm run build` first. |
 | `npm test` | Runs the Vitest suite once (unit, property-based, integration, and React component tests). |
-| `npm run e2e` | Playwright two-browser-session run (facilitator + participant) against a fresh build on port 3100. Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed. |
+| `npm run e2e` | Playwright two-browser-session run (facilitator + participant) against a fresh build on port 3100. Uses the installed Google Chrome (`channel: 'chrome'`), so no browser download is needed. Screenshots go to `test-results/screenshots/`, or to the directory in `FLAPS_E2E_SCREENSHOTS`. |
 
 Production-style run:
 ```bash
