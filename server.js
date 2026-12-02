@@ -35,7 +35,7 @@ const MAX_STORY_NUMBER_LENGTH = 12;
 const MAX_STORY_TITLE_LENGTH = 100;
 
 // Whitelist of emojis a user may pick when joining. Must match the options
-// offered in public/index.html. Anything else is rejected (empty string = none).
+// offered in client/src/room/constants.ts. Anything else is rejected (empty string = none).
 const ALLOWED_EMOJIS = new Set([
   "🙂",
   "😀", "😎", "🤓", "🤩", "🥳", "🚀", "🔥", "⭐", "🌈", "🦄",
