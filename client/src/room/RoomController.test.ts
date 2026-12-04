@@ -395,12 +395,8 @@ describe('queue actions', () => {
   it('export warns on an empty queue', () => {
     const { socket, c } = boot({ path: '/room/ABC?mod=k' });
     socket.__trigger('room:state', roomState({ storyQueue: [] }));
-    c.exportMarkdown();
     c.exportPdf();
-    expect(toastMessages(c)).toEqual([
-      'warn:No stories in the queue to export.',
-      'warn:No stories in the queue to export.',
-    ]);
+    expect(toastMessages(c)).toEqual(['warn:No stories in the queue to export.']);
   });
 
   it('exportPdf reports a blocked popup', () => {

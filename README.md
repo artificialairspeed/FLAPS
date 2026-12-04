@@ -44,7 +44,7 @@ PORT=8080 npm start  # any other port
 | `client/src/main.tsx`, `App.tsx` | Creates the socket and `RoomController`, mounts the Jetstream providers |
 | `client/src/room/` | `RoomController` (socket, session machine, storage, timers, toasts), types, constants, pure derivations, React context |
 | `client/src/components/` | Jetstream UI: shell, room bar, story queue, vote panel, users table |
-| `client/src/export/` | Markdown download and printable PDF report builders |
+| `client/src/export/` | Printable PDF report builder |
 | `client/src/test/` | Test harness (fake socket) and the React component / property-based tests |
 | `public/` | Shared pure ES modules used by both server and client (`session-identity.js`, `session-machine.js`, `story-revote.js`) and their tests. It is not served to browsers. |
 | `tests/` | Server unit, property-based, and integration tests |

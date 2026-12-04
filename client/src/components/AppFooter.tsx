@@ -1,8 +1,7 @@
 import { Link } from '@jetstream/core';
 
-/** Brand, copyright, Kiro credit and GitHub link (old index.html footer). */
+/** Brand, Kiro credit and GitHub link (old index.html footer). */
 export function AppFooter() {
-  const year = new Date().getFullYear();
   return (
     <footer className="flex flex-wrap items-center justify-between gap-4 mt-16 pt-16 border-t border-solid flaps-divider">
       <div className="flex items-center gap-2">
@@ -10,7 +9,6 @@ export function AppFooter() {
         <span className="font-semibold">FLAPS</span>
       </div>
       <div className="flex flex-wrap items-center gap-6 text-sm">
-        <span>{`© ${year}\u00a0\u00a0\u00a0GLM`}</span>
         <span className="flex items-center gap-2">
           Engineered by Kiro
           <img className="w-20 h-20 rounded" src="/kiro-logo.svg" alt="Kiro" />

@@ -256,9 +256,30 @@ export const editButtons = namedByIcon('Edit story');
 export const voteButtons = namedByText('Vote');
 export const revoteButtons = namedByText('Re-Vote');
 
-/** The "Export .md" / "Export .pdf" buttons. */
-export function exportButton(kind: 'md' | 'pdf'): HTMLButtonElement | null {
-  return buttonsIn(document.body).find((b) => b.textContent === `Export .${kind}`) ?? null;
+/** The "Export .pdf" button. */
+export function exportPdfButton(): HTMLButtonElement | null {
+  return buttonsIn(document.body).find((b) => b.textContent === 'Export .pdf') ?? null;
+}
+/** One table row of the export report, as rendered text. */
+export interface ReportRow {
+  number: string;
+  title: string;
+  points: string;
+}
+/** The export report's summary cards and table rows, parsed from its HTML. */
+export function parseReport(html: string): { stats: Record<string, number>; rows: ReportRow[] } {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const text = (el: Element | null) => (el?.textContent ?? '').trim();
+  const stats: Record<string, number> = {};
+  doc.querySelectorAll('.statCard').forEach((card) => {
+    stats[text(card.querySelector('.statLabel'))] = Number(text(card.querySelector('.statValue')));
+  });
+  const rows = Array.from(doc.querySelectorAll('tbody tr')).map((tr) => ({
+    number: text(tr.querySelector('td.jira')),
+    title: text(tr.querySelector('.titleText')),
+    points: text(tr.querySelector('td.ptsCol')),
+  }));
+  return { stats, rows };
 }
 
 /* ---------------------------- vote panel ---------------------------- */
@@ -268,13 +289,12 @@ export function deckButtons(): HTMLButtonElement[] {
   return Array.from(document.querySelectorAll<HTMLButtonElement>('button[id^="vote-"][aria-pressed]'));
 }
 
-/** The final points segments (role radio). */
+/** The final points toggle buttons (role button, aria-pressed). */
 export function finalChips(): HTMLElement[] {
-  const group = document.querySelector<HTMLElement>('[role="radiogroup"][aria-label="Final points selection"]');
-  return group ? Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]')) : [];
+  return Array.from(document.querySelectorAll<HTMLElement>('button[id^="final-"][aria-pressed]'));
 }
 
-/** A final points segment is disabled through aria-disabled or the disabled attribute. */
+/** A final points button is disabled through aria-disabled or the disabled attribute. */
 export function isChipDisabled(chip: HTMLElement): boolean {
   return chip.getAttribute('aria-disabled') === 'true' || (chip as HTMLButtonElement).disabled === true;
 }

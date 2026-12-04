@@ -144,18 +144,6 @@ export function StoryPanel() {
         <span className="text-sm uppercase font-semibold text-gray-600">Export</span>
         <div className="shrink-0">
           <Button
-            id="exportMdBtn"
-            buttonType="secondary"
-            iconName="download-01"
-            iconPosition="left"
-            disabled={!queue.length}
-            onClick={() => actions.exportMarkdown()}
-          >
-            Export .md
-          </Button>
-        </div>
-        <div className="shrink-0">
-          <Button
             id="exportPdfBtn"
             buttonType="secondary"
             iconName="download-01"

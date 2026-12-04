@@ -40,7 +40,7 @@
  *    with aria-label "Final estimate: <points>").
  *  - Section counts are the numeric count badge (was "(n)").
  *  - The active highlight is the Card outline, read from the computed style.
- *  - The final points chips are a SegmentedControl (role radio, aria-checked).
+ *  - The final points chips are a ToggleButtonGroup (role button, aria-pressed).
  *    They are rendered for the facilitator only; a participant has no final
  *    points control at all (the old markup rendered disabled chips).
  *  - "Propagated activation" is observed as a click reaching the document.
@@ -61,11 +61,12 @@ import {
   deleteButtons,
   disposeAll,
   editButtons,
-  exportButton,
+  exportPdfButton,
   finalChips,
   finalChipText,
   highlightedCards,
   isChipDisabled,
+  parseReport,
   queueCount,
   queueList,
   revoteButtons,
@@ -1183,7 +1184,7 @@ describe('Property 16: A null final estimate reopens voting controls with nothin
             // The connection guard returned before the emit.
             expect(sentOf('storyQueue:finalize')).toHaveLength(0);
             fakeSocket.connected = true;
-            expect(finalChips()[chipIndex]).toHaveAttribute('aria-checked', 'true');
+            expect(finalChips()[chipIndex]).toHaveAttribute('aria-pressed', 'true');
             clear();
 
             // 3) The post-re-vote broadcast: phase 'voting', the re-voted story
@@ -1200,7 +1201,7 @@ describe('Property 16: A null final estimate reopens voting controls with nothin
             // No final points segment selected.
             expect(finalChips()).toHaveLength(youAreModerator ? numericDeck.length : 0);
             for (const chip of finalChips()) {
-              expect(chip.getAttribute('aria-checked')).toBe('false');
+              expect(chip.getAttribute('aria-pressed')).toBe('false');
             }
 
             // No cast-vote indicator on any user entry.
@@ -1216,7 +1217,7 @@ describe('Property 16: A null final estimate reopens voting controls with nothin
             finalChips().forEach((chip, i) => {
               expect(chip.textContent).toBe(numericDeck[i]);
               expect(isChipDisabled(chip)).toBe(!youAreModerator);
-              expect(chip.getAttribute('aria-checked')).toBe('false');
+              expect(chip.getAttribute('aria-pressed')).toBe('false');
             });
             for (const status of userStatuses()) expect(status).toBe('—');
             return true;
@@ -1233,15 +1234,15 @@ describe('Property 16: A null final estimate reopens voting controls with nothin
  * Task 9.5
  * ------------------------------------------------------------------ */
 
-/** Documents handed to `new Blob([...])` inside `downloadFile`. */
+/** Documents handed to `new Blob([...])` inside `openReport`. */
 let capturedExports: Array<{ text: string; type: string }> = [];
 
 // Feature: clear-revote-finalized-story, Property 17: Export totals exclude re-voted stories
 // **Validates: Requirements 6.8**
 describe('Property 17: Export totals exclude re-voted stories', () => {
-  // The export is driven through the real "Export .md" control and observed by
-  // capturing the Blob `downloadFile` builds. jsdom implements neither
-  // `URL.createObjectURL` nor anchor navigation, so both are stubbed here.
+  // The export is driven through the real "Export .pdf" control and observed by
+  // capturing the report Blob `openReport` builds. jsdom implements neither
+  // `URL.createObjectURL` nor `window.open`, so both are stubbed here.
   beforeAll(() => {
     const NativeBlob = globalThis.Blob;
     class RecordingBlob extends NativeBlob {
@@ -1254,7 +1255,7 @@ describe('Property 17: Export totals exclude re-voted stories', () => {
     window.Blob = RecordingBlob as typeof Blob;
     URL.createObjectURL = () => 'blob:revote-ui';
     URL.revokeObjectURL = () => {};
-    window.HTMLAnchorElement.prototype.click = function noopClick() {};
+    window.open = (() => ({}) as Window) as typeof window.open;
   });
 
   it(
@@ -1291,25 +1292,25 @@ describe('Property 17: Export totals exclude re-voted stories', () => {
             render(makeState(cleared, { youAreModerator: true, activeStoryId: target.id }));
 
             capturedExports = [];
-            const mdBtn = exportButton('md')!;
-            expect(mdBtn.disabled).toBe(false);
-            await activate(mdBtn, 'pointer');
+            const pdfBtn = exportPdfButton()!;
+            expect(pdfBtn.disabled).toBe(false);
+            await activate(pdfBtn, 'pointer');
 
             expect(capturedExports).toHaveLength(1);
-            const text = capturedExports[0].text;
+            expect(capturedExports[0].type).toContain('text/html');
+            const { stats, rows } = parseReport(capturedExports[0].text);
 
             // The re-voted story is still listed, but as not finalized.
-            const rows = text.split('\n').filter((line) => /^\| \d+ \|/.test(line));
             expect(rows).toHaveLength(cleared.length);
-            const targetRow = rows.find((row) => row.includes(target.number))!;
+            const targetRow = rows.find((row) => row.number === target.number)!;
             expect(targetRow).toBeTruthy();
-            expect(targetRow.endsWith('| — |')).toBe(true);
-            expect(targetRow).toContain(target.title);
+            expect(targetRow.points).toBe('Not estimated');
+            expect(targetRow.title).toBe(target.title.toUpperCase());
 
             // Every entry with a non-null `finalPoints` still shows its value.
             for (const entry of cleared) {
-              const row = rows.find((r) => r.includes(entry.number))!;
-              expect(row.endsWith(entry.finalPoints === null ? '| — |' : `| ${entry.finalPoints} |`)).toBe(true);
+              const row = rows.find((r) => r.number === entry.number)!;
+              expect(row.points).toBe(entry.finalPoints === null ? 'Not estimated' : entry.finalPoints);
             }
 
             // The points total excludes the re-voted story.
@@ -1320,11 +1321,9 @@ describe('Property 17: Export totals exclude re-voted stories', () => {
             const expectedFinalized = cleared.filter((entry) => entry.finalPoints !== null).length;
             expect(expectedFinalized).toBe(finalized.length - 1);
 
-            const totalMatch = text.match(/\*\*Total Points:\*\*\s*([0-9.]+)/);
-            expect(totalMatch).not.toBeNull();
-            expect(Number(totalMatch![1])).toBe(expectedTotal);
-            expect(text).toContain(`**Stories:** ${cleared.length}`);
-            expect(text).toContain(`**Estimated:** ${expectedFinalized}`);
+            expect(stats['Total Points']).toBe(expectedTotal);
+            expect(stats.Stories).toBe(cleared.length);
+            expect(stats.Estimated).toBe(expectedFinalized);
             return true;
           },
         ),

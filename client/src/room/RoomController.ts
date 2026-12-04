@@ -35,9 +35,6 @@ import { normalizeStoryId } from '../../../public/story-revote.js';
 import {
   buildExportHtml,
   buildExportMeta,
-  buildMarkdown,
-  downloadFile,
-  exportFileBase,
   openReport,
   summarizeQueue,
 } from '../export/exportQueue';
@@ -960,14 +957,6 @@ export class RoomController {
     return this.s.roomState?.roomId || this.s.currentRoom;
   }
 
-  exportMarkdown(): void {
-    const queue = this.getQueueForExport();
-    if (!queue.length) return this.showToast('No stories in the queue to export.', 'warn');
-    const meta = buildExportMeta(this.exportRoomId());
-    const summary = summarizeQueue(queue);
-    downloadFile(`${exportFileBase(this.exportRoomId())}.md`, buildMarkdown(queue, meta, summary), 'text/markdown;charset=utf-8');
-    this.showToast('✓ Markdown exported', 'success');
-  }
 
   exportPdf(): void {
     const queue = this.getQueueForExport();

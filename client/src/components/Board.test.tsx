@@ -91,8 +91,8 @@ describe('Board', () => {
 
     expect(screen.getByRole('button', { name: 'Reveal' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear / Revote' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Final points selection' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Export \.md/ })).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Select final points' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Export \.pdf/ })).toBeEnabled();
 
     expect(screen.getByRole('table', { name: 'Connected users' })).toBeInTheDocument();
     expect(screen.getByText('Away')).toBeInTheDocument();
@@ -100,17 +100,17 @@ describe('Board', () => {
 
   // The PBT harness reads raw attributes for speed; these pin the real accessible
   // names with role queries and click through user-event's pointer-events check.
-  it('names the deck buttons, final-point segments and queue actions, and takes pointer clicks on them', async () => {
+  it('names the deck buttons, final-point buttons and queue actions, and takes pointer clicks on them', async () => {
     const socket = boot('/room/ABC?mod=key', roomState(true));
     const user = userEvent.setup();
     const deck = screen.getByRole('group', { name: 'Voting deck' });
     for (const name of ['1', '2', '3', '5', '8', '❓', '☕']) {
       expect(within(deck).getByRole('button', { name })).toBeEnabled();
     }
-    const finals = screen.getByRole('radiogroup', { name: 'Final points selection' });
-    expect(within(finals).getAllByRole('radio').map((r) => r.textContent)).toEqual(['1', '2', '3', '5', '8']);
+    const finals = screen.getByRole('group', { name: 'Select final points' });
+    expect(within(finals).getAllByRole('button').map((r) => r.textContent)).toEqual(['1', '2', '3', '5', '8']);
     for (const name of ['1', '2', '3', '5', '8']) {
-      expect(within(finals).getByRole('radio', { name })).toBeInTheDocument();
+      expect(within(finals).getByRole('button', { name })).toBeInTheDocument();
     }
     const pending = screen.getByRole('list', { name: 'Stories needing an estimate' });
     const done = screen.getByRole('list', { name: 'Stories with a finalized estimate' });
@@ -131,7 +131,7 @@ describe('Board', () => {
     expect(screen.queryByLabelText('Jira Number')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Add Story To Queue/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reveal' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radiogroup', { name: 'Final points selection' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Select final points' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete story' })).not.toBeInTheDocument();
 
     const done = screen.getByRole('list', { name: 'Stories with a finalized estimate' });

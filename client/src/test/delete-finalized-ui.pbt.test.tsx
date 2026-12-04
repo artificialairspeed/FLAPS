@@ -21,9 +21,9 @@
  *     public/tests/story-revote.pbt.test.js (importing a test file would collect
  *     its suite a second time). Only the pure `isFinalizedValue` predicate is
  *     imported, from the production module public/story-revote.js.
- *  2. The export path (Property 35) is driven through the real "Export .md"
- *     control and observed by capturing the Blob handed to
- *     URL.createObjectURL inside `downloadFile`.
+ *  2. The export path (Property 35) is driven through the real "Export .pdf"
+ *     control and observed by capturing the report HTML Blob handed to
+ *     URL.createObjectURL inside `openReport`.
  *  3. Property 25 reads the *stored* room id and active story id through the
  *     final points control, which emits
  *     `{ roomId: <stored room id>, storyId: <stored active story id> }`.
@@ -53,11 +53,12 @@ import {
   deckButtons,
   deleteButtons,
   disposeAll,
-  exportButton,
+  exportPdfButton,
   finalChips,
   highlightedCards,
   isChipDisabled,
   isHighlighted,
+  parseReport,
   queueCount,
   queueList,
   revoteButtons,
@@ -97,9 +98,9 @@ let controller: RoomController;
 let capturedBlobs: Array<{ text: string; type: string }> = [];
 
 beforeAll(() => {
-  // Export observation: record the document handed to `new Blob([...])` inside
-  // downloadFile, stub the object-URL calls jsdom does not implement, and keep
-  // the anchor click inert so the download never reaches jsdom navigation.
+  // Export observation: record the report handed to `new Blob([...])` inside
+  // openReport, stub the object-URL calls jsdom does not implement, and make
+  // window.open report an opened tab so nothing reaches jsdom navigation.
   const NativeBlob = globalThis.Blob;
   class RecordingBlob extends NativeBlob {
     constructor(parts: BlobPart[] = [], options: BlobPropertyBag = {}) {
@@ -111,7 +112,7 @@ beforeAll(() => {
   window.Blob = RecordingBlob as typeof Blob;
   URL.createObjectURL = () => 'blob:delete-finalized-ui';
   URL.revokeObjectURL = () => {};
-  window.HTMLAnchorElement.prototype.click = function noopClick() {};
+  window.open = (() => ({}) as Window) as typeof window.open;
 });
 
 beforeEach(() => {
@@ -669,7 +670,7 @@ describe('Property 34: Deleting the active story reopens the voting controls wit
             fakeSocket.connected = false;
             await activate(chip, 'pointer');
             fakeSocket.connected = true;
-            expect(finalChips().some((c) => c.getAttribute('aria-checked') === 'true')).toBe(true);
+            expect(finalChips().some((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true);
             clear();
 
             // 3) The broadcast that follows deleting the active story.
@@ -704,7 +705,7 @@ describe('Property 34: Deleting the active story reopens the voting controls wit
             // No final-points segment is checked: the stored final-points
             // selection was discarded too.
             finalChips().forEach((c) => {
-              expect(c.getAttribute('aria-checked')).toBe('false');
+              expect(c.getAttribute('aria-pressed')).toBe('false');
             });
             return true;
           },
@@ -731,23 +732,20 @@ describe('Property 35: Export after a delete omits the deleted story and totals 
           broadcast(roomState({ storyQueue: remaining, activeStoryId: null }));
 
           capturedBlobs = [];
-          const mdBtn = exportButton('md')!;
-          expect(mdBtn.disabled).toBe(false);
-          await activate(mdBtn, 'pointer');
+          const pdfBtn = exportPdfButton()!;
+          expect(pdfBtn.disabled).toBe(false);
+          await activate(pdfBtn, 'pointer');
 
           expect(capturedBlobs.length).toBe(1);
-          const text = capturedBlobs[0].text;
+          expect(capturedBlobs[0].type).toContain('text/html');
+          const { stats, rows } = parseReport(capturedBlobs[0].text);
 
           // The deleted story appears nowhere in the export.
-          expect(text).not.toContain(removed.number);
-          expect(text).not.toContain(removed.title);
+          expect(rows.map((r) => r.number)).not.toContain(removed.number);
+          expect(rows.map((r) => r.title)).not.toContain(removed.title.toUpperCase());
 
-          // Every remaining story does, once each, and the row count matches.
-          remaining.forEach((s) => {
-            expect(text).toContain(s.number);
-          });
-          const rows = text.split('\n').filter((line) => /^\| \d+ \|/.test(line));
-          expect(rows.length).toBe(remaining.length);
+          // Every remaining story does, once each, in queue order.
+          expect(rows.map((r) => r.number)).toEqual(remaining.map((s) => s.number));
 
           // Points total: the sum over remaining entries with a non-blank,
           // numeric finalPoints, and 0 when there is none (Req 1.10, 11.4).
@@ -756,10 +754,8 @@ describe('Property 35: Export after a delete omits the deleted story and totals 
             const n = Number(s.finalPoints);
             return Number.isFinite(n) ? sum + n : sum;
           }, 0);
-          const totalMatch = text.match(/\*\*Total Points:\*\*\s*([0-9.]+)/);
-          expect(totalMatch).not.toBeNull();
-          expect(Number(totalMatch![1])).toBe(expectedTotal);
-          expect(text).toContain(`**Stories:** ${remaining.length}`);
+          expect(stats['Total Points']).toBe(expectedTotal);
+          expect(stats.Stories).toBe(remaining.length);
           return true;
         }),
         { numRuns: NUM_RUNS },

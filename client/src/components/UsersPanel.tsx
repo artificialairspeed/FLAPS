@@ -40,7 +40,7 @@ export function UsersPanel() {
           <Badge id="usersPill" num={count} maxNumberShown={99} />
         </span>
       </div>
-      <DataTable aria-label="Connected users" consolidated>
+      <DataTable aria-label="Connected users" consolidated tall>
         <DataTableHeader dataTableHeaderOptions={HEADER_OPTIONS} />
         {rows.map(({ user, role, key }) => (
           <DataTableRow

@@ -277,7 +277,7 @@ describe('post-re-vote render is complete when the broadcast handler returns (Re
       const chips = finalChips();
       expect(chips.map((c) => c.textContent)).toEqual(NUMERIC_DECK);
       chips.forEach((c) => {
-        expect(c.getAttribute('aria-checked')).toBe('false');
+        expect(c.getAttribute('aria-pressed')).toBe('false');
       });
 
       // No cast-vote indicator on any user entry, and no toast: the render

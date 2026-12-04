@@ -1,4 +1,4 @@
-import { Button, Header, SegmentedControl, ToggleButtonGroup } from '@jetstream/core';
+import { Button, Header, ToggleButtonGroup } from '@jetstream/core';
 import {
   buildMetrics,
   canFinalize,
@@ -34,17 +34,28 @@ export function VotePanel() {
       </div>
 
       <Header level={3}>Cast Your Vote</Header>
-      <ToggleButtonGroup
-        label="Voting deck"
-        toggles={deck.map((v, i) => ({
-          id: `vote-${i}`,
-          label: deckLabel(v),
-          selected: v === snap.myVote && phase !== 'revealed',
-          disabled: deckDisabled,
-          showIndicator: false,
-          onChange: () => actions.vote(v),
-        }))}
-      />
+      {/*
+       * max-w-sm (384px) holds exactly 7 of the 14 deck buttons per row (each
+       * at least 48px plus an 8px gap), so the deck wraps into 2 even rows
+       * instead of spilling one almost-full row plus a near-empty second row.
+       * flaps-deck-scale enlarges the buttons beyond the page's own zoom
+       * (set on .flaps-main) so the deck still grows faster than the rest of
+       * the column; width and button size scale together, so the 7-per-row
+       * split holds at every size.
+       */}
+      <div className="max-w-sm flaps-deck-scale">
+        <ToggleButtonGroup
+          label="Voting deck"
+          toggles={deck.map((v, i) => ({
+            id: `vote-${i}`,
+            label: deckLabel(v),
+            selected: v === snap.myVote && phase !== 'revealed',
+            disabled: deckDisabled,
+            showIndicator: false,
+            onChange: () => actions.vote(v),
+          }))}
+        />
+      </div>
 
       {isFacilitator ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -77,16 +88,28 @@ export function VotePanel() {
       {isFacilitator ? (
         <div className="flex flex-col gap-2">
           <Header level={3}>Finalize Estimate</Header>
-          <span id="finalizeLabel" className="text-sm uppercase font-semibold text-gray-600">
-            Select Final Points:
-          </span>
-          <SegmentedControl
-            aria-label="Final points selection"
-            buttons={numericDeck(deck).map((v) => ({ id: `${FINAL_PREFIX}${v}`, children: v }))}
-            value={snap.selectedFinalPoint ? `${FINAL_PREFIX}${snap.selectedFinalPoint}` : ''}
-            disabled={finalizeDisabled}
-            onChange={(id) => actions.finalize(id.slice(FINAL_PREFIX.length))}
-          />
+          {/*
+           * Same wrapping box and scale as the voting deck. SegmentedControl
+           * keeps every segment on one row (scrolling the overflow), so the
+           * final points use ToggleButtonGroup, which wraps: the 12 numeric
+           * values split 7 + 5. Choosing a value finalizes at once, so
+           * un-pressing a selected button does nothing.
+           */}
+          <div className="max-w-sm flaps-deck-scale">
+            <ToggleButtonGroup
+              label="Select final points"
+              toggles={numericDeck(deck).map((v) => ({
+                id: `${FINAL_PREFIX}${v}`,
+                label: v,
+                selected: snap.selectedFinalPoint === v,
+                disabled: finalizeDisabled,
+                showIndicator: false,
+                onChange: (next: boolean) => {
+                  if (next) actions.finalize(v);
+                },
+              }))}
+            />
+          </div>
         </div>
       ) : null}
     </section>

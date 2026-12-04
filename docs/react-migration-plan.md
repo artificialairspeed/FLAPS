@@ -48,7 +48,7 @@ Verified against the installed `node_modules/@jetstream/*` 5.4.1 type declaratio
 | Queue groups | `Header level={4}` + `Badge`, a labelled `ul` of `Card id status={active ? 'selected' : undefined} contentPadding="0"` (body wrapper stops clicks/Enter so Card 5.4 never toggles its own selected outline) | Both groups stay visible. Empty texts use `Text`. |
 | Queue actions | `DestructiveIconButton customIcon={<Icon name="trash-01-line" aria-label="Delete story" role="img"/>}`, `IconButton buttonType="secondary" customIcon={<Icon name="edit-02-line" aria-label="Edit story" role="img"/>}`, `Button buttonType="primary"` "Vote", `Button buttonType="secondary" iconName="refresh-cw-02" iconPosition="left"` "Re-Vote", final value `Chip color="blue"` "Final N" | `customIcon` keeps `iconName` unset, so `Button` does not force `aria-label="<icon> button"`. Delete is immediate (no `Modal`). |
 | Inline edit | two `Input`s + `Button buttonType="primary"` "Save" + `Button buttonType="tertiary"` "Cancel" | Enter in either field saves. |
-| Export | `Button buttonType="secondary" iconName="download-01" iconPosition="left"` "Export .md" / "Export .pdf", disabled when the queue is empty | |
+| Export | `Button buttonType="secondary" iconName="download-01" iconPosition="left"` "Export .pdf", disabled when the queue is empty | |
 | Voting deck | `ToggleButtonGroup label="Voting deck" toggles=[{ id: 'vote-i', label, selected, disabled, showIndicator: false, onChange }]` | Toggles render `button aria-pressed`. |
 | Reveal / Clear | `Button id="revealBtn" buttonType="primary"`, `Button id="clearBtn" buttonType="secondary"` "Clear / Revote" | Facilitator only. |
 | Results | `dl` metrics row (exception, section 9); values in `Text`, final value in `Chip color="blue"` | No stat primitive in 5.4. |
@@ -168,8 +168,10 @@ Every entry uses only Jetstream utility classes (from `@jetstream/themes`) and `
 
 | Element | Where | Why no primitive | Classes / tokens |
 | --- | --- | --- | --- |
-| `div` main column | `AppShell.tsx`, sibling of `SideNav` inside `AppContainer` (which is `display: flex` from md up) | No page-frame primitive; `Pane` is a drawer | `flaps-main` (flex 1, min-width 0, own vertical scroll) |
-| `main` | `AppShell.tsx`, holds breadcrumbs, title, room bar, tabs, footer | Landmark element; no primitive | `flex flex-col gap-4 px-24 pt-24 pb-16` |
+| `div` main column | `AppShell.tsx`, sibling of `SideNav` inside `AppContainer` (which is `display: flex` from md up) | No page-frame primitive; `Pane` is a drawer | `flaps-main` (flex 1, min-width 0; never scrolls from md up, the page scrolls below md) |
+| `div` fit layer | `AppShell.tsx`, inside `flaps-main`; `useFitZoom` sets `--flaps-zoom` so the room fits the column | No scale-to-fit primitive | `flaps-fit` (stretches to the column, `zoom: var(--flaps-zoom)`) |
+| `main` | `AppShell.tsx`, holds breadcrumbs, title, room bar, tabs | Landmark element; no primitive | `flex flex-col gap-4 px-24 pt-24 shrink-0` |
+| `div` footer slot | `AppShell.tsx`, after `main`; always rendered so `useFitZoom` can measure it | Spacer for the footer; no primitive | `mt-auto shrink-0 px-24 pt-4 pb-16` |
 | `div` user slot | `AppShell.tsx` `beforePrimarySlot` (icon + emoji + name) | Slot content is free-form | `flex items-center gap-2 px-16 py-8`, `truncate` |
 | `div role="group"` room bar row and field wrappers | `RoomBar.tsx` | No toolbar/form-row primitive | `flex flex-wrap items-end gap-4`; field widths `w-128`, `w-xs` |
 | `div` button slots | around each `Button` in flex rows (`RoomBar`, `StoryPanel`, `StoryCard`, `StoryEditForm`, `VotePanel`) | `Button` is `width: 100%` and has no `className`/`fullWidth={false}` sizing to opt out | `shrink-0` |

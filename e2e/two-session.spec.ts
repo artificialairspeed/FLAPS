@@ -13,6 +13,8 @@ const shot = (page: Page, name: string) => {
 const storyCard = (page: Page, title: string) => page.locator('[id^="story-"]').filter({ hasText: title });
 const deckButton = (page: Page, value: string) =>
   page.getByRole('group', { name: 'Voting deck' }).getByRole('button', { name: value, exact: true });
+const finalButton = (page: Page, value: string) =>
+  page.getByRole('group', { name: 'Select final points' }).getByRole('button', { name: value, exact: true });
 const userRow = (page: Page, name: string) => page.getByRole('table', { name: 'Connected users' }).locator(`tr[aria-label^="${name},"]`);
 
 test('facilitator and participant run a full estimation round', async ({ browser, baseURL }) => {
@@ -69,7 +71,7 @@ test('facilitator and participant run a full estimation round', async ({ browser
   await fac.locator('#revealBtn').click();
   await expect(fac.locator('#votePill')).toHaveText('Revealed');
   await expect(par.locator('#votePill')).toHaveText('Revealed');
-  await fac.getByRole('radio', { name: '8', exact: true }).click();
+  await finalButton(fac, '8').click();
   await expect(storyCard(fac, 'Login page')).toContainText('Final 8');
   await expect(storyCard(par, 'Login page')).toContainText('Final 8');
   await shot(fac, '03-finalized');
@@ -84,7 +86,7 @@ test('facilitator and participant run a full estimation round', async ({ browser
   await expect(fac.locator('#revealBtn')).toBeEnabled();
   await fac.locator('#revealBtn').click();
   await expect(fac.locator('#votePill')).toHaveText('Revealed');
-  await fac.getByRole('radio', { name: '3', exact: true }).click();
+  await finalButton(fac, '3').click();
   await expect(storyCard(fac, 'Login page')).toContainText('Final 3');
   await expect(storyCard(par, 'Login page')).toContainText('Final 3');
 
@@ -93,12 +95,7 @@ test('facilitator and participant run a full estimation round', async ({ browser
   await expect(storyCard(fac, 'Profile page')).toHaveCount(0);
   await expect(storyCard(par, 'Profile page')).toHaveCount(0);
 
-  // Export Markdown (download) and PDF report (popup).
-  const downloadPromise = fac.waitForEvent('download');
-  await fac.getByRole('button', { name: 'Export .md' }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/\.md$/);
-  await expect(fac.getByText('✓ Markdown exported')).toBeVisible();
+  // Export the PDF report (popup).
 
   const popupPromise = fac.waitForEvent('popup');
   await fac.getByRole('button', { name: 'Export .pdf' }).click();

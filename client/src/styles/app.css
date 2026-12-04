@@ -8,9 +8,59 @@
   border-color: var(--colors-gray600);
 }
 
-/* Main column fills the space next to the SideNav and scrolls on its own. */
+/*
+ * Main column: fills the space next to the SideNav. From md up (where
+ * AppContainer is a 100dvh flex row) it never scrolls; useFitZoom scales the
+ * room to fit it instead. Below md AppContainer is a plain block, so the column
+ * takes its content height and the page itself scrolls.
+ */
 .flaps-main {
   flex: 1 1 0%;
   min-width: 0;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+@media screen and (min-width: 744px) {
+  .flaps-main {
+    overflow: hidden;
+    /* clip also blocks focus and scrollIntoView from scrolling the column. */
+    overflow: clip;
+  }
+}
+/*
+ * Zoomed room content. Stretches to the column so the footer's mt-auto can pin
+ * it to the bottom. --flaps-zoom (set by useFitZoom) scales it as a whole.
+ * Jetstream controls have fixed px heights with rem text, so raising the root
+ * font-size would only grow the text inside the same boxes; zoom scales every
+ * component in proportion without touching its styles.
+ */
+.flaps-fit {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  zoom: var(--flaps-zoom, 1);
+}
+
+/*
+ * Voting deck buttons, on top of .flaps-main's own zoom: the deck should read
+ * as the room's primary control, bigger than the surrounding text and other
+ * buttons at every window size. Compounds with --flaps-zoom (CSS zoom nests
+ * multiplicatively), so the deck keeps growing faster than the rest of the
+ * column as the window grows.
+ */
+.flaps-deck-scale {
+  zoom: 1.3;
+}
+/*
+ * SideNav logo. Jetstream's custom product image wrapper caps its height at
+ * 24px and adds a 14px right margin when there is no product name, which
+ * would let the 125px expanded logo spill over the nav list and push the 32px
+ * collapsed logo off center in the 48px rail. Lift both for our image only.
+ */
+#flaps-nav div:has(> .flaps-nav-logo) {
+  max-height: none;
+  margin-right: 0;
+}
+.flaps-nav-logo {
+  display: block;
 }
