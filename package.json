@@ -17,6 +17,11 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "compression": "^1.7.4",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@floating-ui/react-dom": "^2.1.9",
@@ -26,15 +31,6 @@
     "@jetstream/navigation": "~5.4.1",
     "@jetstream/tables": "~5.4.1",
     "@jetstream/themes": "~5.4.1",
-    "compression": "^1.7.4",
-    "express": "^4.19.2",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-select": "^5.10.2",
-    "socket.io": "^4.7.5",
-    "socket.io-client": "^4.8.4"
-  },
-  "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -44,6 +40,10 @@
     "@vitejs/plugin-react": "^6.3.0",
     "fast-check": "^4.6.0",
     "jsdom": "^29.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-select": "^5.10.2",
+    "socket.io-client": "^4.8.4",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vitest": "^4.1.0"

@@ -50,10 +50,23 @@ PORT=8080 npm start  # any other port
 | `tests/` | Server unit, property-based, and integration tests |
 | `e2e/` | Playwright end-to-end tests; config in `playwright.config.ts` |
 | `docs/react-migration-plan.md` | Migration design, Jetstream component mapping, and recorded layout exceptions |
-| `dist/` | Build output (gitignored) |
+| `dist/` | Build output. Committed, because Railway cannot build the client (see Deployment) |
+| `Dockerfile` | Railway image: production dependencies, `server.js`, `public/`, and the committed `dist/` |
 
-## Deployment note
-Installing dependencies needs the Nexus registry. A host that cannot reach Nexus
-(for example the current Railway deployment) cannot run `npm install`, so it cannot
-build or start this version. Deploy from an environment with Nexus access, or ship a
-prebuilt `dist/` together with an install that already contains `@jetstream/*`.
+## Deployment
+Railway builds the `Dockerfile`. It runs `npm ci --omit=dev`, which installs only
+the server's runtime dependencies (`express`, `compression`, `socket.io`) from the
+public npm registry, and it serves the committed `dist/`. Railway cannot reach Nexus,
+so it cannot install `@jetstream/*` or build the client.
+
+Before you push a client change, rebuild on a machine with Nexus access and commit
+the output:
+```bash
+npm run build
+git add dist
+```
+
+Keep client-only packages in `devDependencies`. Railway installs everything in
+`dependencies`, so an `@jetstream/*` package there breaks the deploy. The image
+contains only `server.js`, `public/`, and `dist/`; if the server starts importing
+a file from anywhere else, add a `COPY` line for it to the `Dockerfile`.
