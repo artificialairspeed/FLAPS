@@ -97,4 +97,4 @@ The impact falls on maintainers, not users: the comments and docs mislead, and t
 
 3.15 WHEN a known issue's trigger occurs, such as reconnection attempts running out or both copy methods failing, THEN the system SHALL CONTINUE TO behave exactly as it does today
 
-3.16 WHEN a maintainer reads the retained specs (`clear-revote-finalized-story`, `create-join-flow-overhaul`, `session-persistence-on-tab-inactive`) or `.agents/` THEN the system SHALL CONTINUE TO hold them unchanged
+3.16 WHEN a maintainer reads `.agents/` (the three completed specs were deleted in commit 4b92b00 and are not restored) THEN the system SHALL CONTINUE TO hold them unchanged

@@ -1,5 +1,8 @@
 # Implementation Plan: Codebase Housekeeping
 
+> **Superseded. Do not run.** The remaining tasks target the pre-React client (`public/app.js`, `public/styles.css`, the 186-test baseline), which no longer exists. `post-migration-cleanup` task 4.2 deletes this spec.
+
+
 ## Overview
 
 Behavior-preserving cleanup executed as the risk-ordered pipeline from the design: baseline capture → tooling removal → config hygiene → documentation → dead code removal by category → final verification. Language is JavaScript (ESM) plus shell; no new source modules and no new test files are created.

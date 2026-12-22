@@ -20,7 +20,7 @@ Conventions used by every task:
 - **Vitest output paths.** Write `--outputFile.json=<path>` and `--json=<path>` with `=` and a path inside `$SCRATCH`. `--json` takes an optional value, so `vitest list --json <test file>` writes the JSON over that test file.
 - **Throwaway checks** (the comment-only checker, D-1, D-2, D-3, the mutation script, the Board case draft and the scratch copies) live only in `$SCRATCH`. They are never copied into `REPO` or committed, and each is deleted after its last use, which the tasks name.
 - **Jetstream.** The cleanup adds no Jetstream usage. Follow `.kiro/steering/jetstream-conventions.md`. Take every component name, import and prop written in code or docs from the component file that uses it and from `.kiro/jetstream-manifest.json` (5.4.1); the installed `node_modules/@jetstream/*` type declarations win on any conflict. Never write a name, import or prop that neither the code nor the installed types contain.
-- **Untouched.** Do not edit `.kiro/specs/clear-revote-finalized-story/`, `.kiro/specs/create-join-flow-overhaul/`, `.kiro/specs/session-persistence-on-tab-inactive/` or `.agents/`.
+- **Untouched.** Do not edit `.agents/`, `.dockerignore` or `.kiro/` outside this spec's folder, apart from the `codebase-housekeeping` deletion in Step 2. The three completed specs (`clear-revote-finalized-story`, `create-join-flow-overhaul`, `session-persistence-on-tab-inactive`) were deleted in commit 4b92b00; read them with `git show 6c99de8:<path>` when a step needs their wording, and do not restore them.
 
 ## Tasks
 
@@ -32,7 +32,7 @@ Conventions used by every task:
     - `inventory.mjs <report.json>` prints `<path relative to REPO> :: <fullName>` for every test, sorted. It prints `files=<testResults.length> tests=<numTotalTests> passed=<numPassedTests> failed=<numFailedTests>` to stderr, and exits 1 unless `success` is true and every test status is `passed`.
     - `dist-hash.sh` runs `cd "$REPO/dist" && find . -type f -exec shasum -a 256 {} + | LC_ALL=C sort -k2`.
     - `static-grep.sh` holds the design's Fix Checking `git grep -nE "..." -- client public server.js tests e2e` command, copied exactly, so every later run uses the same pattern.
-  - Record the files that must not change. Run `shasum -a 256 .rooms-state.json > $SCRATCH/rooms-state.sha`, and do not print or copy that file, because it holds moderator keys. Run `find .agents -type f -exec shasum -a 256 {} + | LC_ALL=C sort -k2 > $SCRATCH/agents.sha`.
+  - Record the files that must not change. Run `shasum -a 256 .rooms-state.json > $SCRATCH/rooms-state.sha`, and do not print or copy that file, because it holds moderator keys. Run `find .agents -type f -exec shasum -a 256 {} + 2>/dev/null | LC_ALL=C sort -k2 > $SCRATCH/agents.sha`. Since 4b92b00, `.agents/` holds no files, so an empty list is the expected baseline.
   - Run the step gate as `step0`, and keep these baseline records:
     - `npm run typecheck` exits 0.
     - `npm test` passes. The design expects 30 files / 252 tests. If the committed tree gives other numbers, use them as the baseline and say so in the task 6 report. Keep `$SCRATCH/inventory-step0.txt`.
@@ -51,9 +51,9 @@ Conventions used by every task:
   - Bug condition (design `isBugCondition`): an artifact at `BASE` that is a comment naming a deleted file, citing A4/A8/A9, contradicting the code or holding an ESLint directive; code with no observable effect or with redundant logic; a users-table row keyed by position; a property test that claims a `RoomController` property without importing it; a doc row that contradicts the code; the obsolete spec; or a real bug recorded nowhere.
   - Expected behavior (design `expectedBehavior`): comments describe only existing code and match it; dead code is gone and each value is computed once; rows are keyed by user id with ids, order, content and names unchanged; the property tests drive `RoomController` and fail when the behavior they guard breaks; the docs match the code; the obsolete spec is gone; every real bug is listed.
   - Create the base copy `$SCRATCH/base` (see Scratch copies). Run every check on `BASE`, either read-only in `REPO` or in that copy.
-  - Static grep: `static-grep.sh > $SCRATCH/grep-step0.txt` finds hits. On the tree this plan was written from, it printed 72 lines in 31 files, including the 4 ESLint directive lines and 6 lines in the three mirror tests.
+  - Static grep: `static-grep.sh > $SCRATCH/grep-step0.txt` finds hits. When this plan was written it printed 72 lines in 31 files; commit 4b92b00 reworded the line-2 header comments in `RoomController.ts` and `derive.ts`, so record the actual count as the baseline. The hits include the 4 ESLint directive lines and 6 lines in the three mirror tests.
   - Code probes: `git grep -n` finds `onPageHide`, `isReconnecting`, `ariaRowLabel`, `queueSection`, `sanitizeString(`, `getStableClientId`, `?? 'blue'` and the `5000` create timeout in `createRoom()`.
-  - Doc probes: `docs/react-migration-plan.md` says "Status: DRAFT for approval", maps the final points to `SegmentedControl` and has no known-issues section. The README layout table has no `client/src/styles/` or `docs/design-reference/` row. `ls .kiro/specs` lists `codebase-housekeeping`.
+  - Doc probes: `docs/react-migration-plan.md` has the interim status line from 4b92b00 ("Status: COMPLETED (shipped in 10854e5; kept for historical reference)."), which does not say which sections are kept current; it maps the final points to `SegmentedControl` and has no known-issues section. The README layout table has no `client/src/styles/` or `docs/design-reference/` row. `ls .kiro/specs` lists `codebase-housekeeping`.
   - Row node identity (design Exploratory case 1): add a case to `$SCRATCH/base/client/src/components/Board.test.tsx`.
     - It broadcasts users keyed `mo` (Mo, facilitator), `bob` (Bob) and `cy` (Cy), keeps the `tr[aria-label^="Bob,"]` node, then broadcasts again with `al` (Al) added.
     - It asserts that the Bob row is the same node, that the row ids read `user-facilitator-0`, `user-voter-0`, `user-voter-1` and `user-voter-2`, and that the `aria-label` values follow name order (Mo, then Al, Bob, Cy).
@@ -249,7 +249,7 @@ Conventions used by every task:
     - `npm run e2e` passes with `ROOMS_STATE_FILE` pointed at a temporary path in `$SCRATCH`, and `.rooms-state.json` is unchanged.
   - `static-grep.sh` prints nothing.
   - Jetstream scans of `client/src`, without the test files, print nothing: raw `<button`, `<input`, `<select`, `<label` or `<textarea` elements; `style={{`; imports from `node_modules` paths or `@jetstream/<package>/` subpaths; and hex, `rgb(` or `rgba(` colors in `.tsx` and `.css` files.
-  - Unchanged files: `git diff --quiet "$BASE" -- package.json package-lock.json` exits 0; `git status --porcelain` for the three retained specs prints nothing; and the `.agents/` hash list equals `$SCRATCH/agents.sha`.
+  - Unchanged files: `git diff --quiet "$BASE" -- package.json package-lock.json` exits 0; `git ls-files .kiro/specs` lists only `post-migration-cleanup` files; and the `.agents/` hash list equals `$SCRATCH/agents.sha`.
   - Layout: `git status --porcelain` lists only the files design Steps 1–6 name: the edited files, the three deleted mirror tests, the deleted `codebase-housekeeping` files and the three new `client/src/test/*.pbt.test.ts` files, plus this spec's own folder while it is untracked.
   - Keep the results for the task 6 report.
   - _Requirements: 3.9, 3.10, 3.11, 3.12, 3.13, 3.16_
@@ -275,7 +275,7 @@ Expected test inventory after each step, from the reviewed baseline:
 | Step 6 | 30 | 252 | Removes 11 mirror tests in `public/tests/` (bootstrap 4, join-guard 4, reconnect-payload 3) and adds 10 in `client/src/test/` (bootstrap 4, join-guard 3, reconnect-payload 3) |
 
 - If task 1 records a baseline other than 30 files / 252 tests, apply the same deltas to it.
-- Static grep: 72 lines when this plan was written. After Step 1 it prints the 4 ESLint directive lines and the 6 mirror-test lines; after Step 3, only the 6 mirror-test lines; after Step 6, nothing.
+- Static grep: 72 lines when this plan was written; use the count recorded in task 1 as the baseline. After Step 1 it prints the 4 ESLint directive lines and the 6 mirror-test lines; after Step 3, only the 6 mirror-test lines; after Step 6, nothing.
 - Decisions carried into the tasks:
   - Reconnect test: keep "a connect from any state other than DISCONNECTED leaves the session state unchanged" and drop "emits nothing" (user decision).
   - Bootstrap test: keep "emits nothing" only for fresh participant links and the home page; a fresh facilitator link asserts only "enters INITIAL". The user chose the reconnect rule and the design applied the same rule here, so task 6 asks the user to confirm it.
@@ -285,3 +285,8 @@ Expected test inventory after each step, from the reviewed baseline:
 - The e2e command also sets `FLAPS_E2E_SCREENSHOTS` and `--output`, so screenshots and Playwright results go to `$SCRATCH` instead of `test-results/` in the repo.
 - Each step's gate runs the build and the e2e run as well as typecheck, tests and the inventory diff, because design Working Rule 3 requires the full gate after every step and Steps 3–5 name the e2e run as a guard.
 - Design correction: the README `.kiro/` row must list `skills/` as well, because `.kiro/skills/` is tracked.
+- Updates after commit 4b92b00 (repository cleanup). These supersede the design where they conflict:
+  - The three completed specs are deleted. Requirement 3.16 now covers `.agents/` only. The spec references in test headers (`Spec: create-join-flow-overhaul ...`) stay as written and resolve through git history.
+  - `.agents/tasks/flaps-react-migration/` is deleted, so the A4/A8/A9 notes the design cites no longer exist. Step 1 removes those citations as planned; take any replacement wording from the code, not the notes.
+  - The plan's status line and the line-2 header comments of `RoomController.ts` and `derive.ts` already differ from the design's "Today" text. Locate those rows by the surrounding comment and apply the design's "Change" wording over the current text.
+  - `CNAME` is deleted and `.dockerignore` is new. Step 2's README layout table adds a `.dockerignore` row and does not list `CNAME`.
