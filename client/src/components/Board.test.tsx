@@ -138,4 +138,26 @@ describe('Board', () => {
     expect(within(done).getByText('Final 5')).toBeInTheDocument();
     expect(within(done).queryByRole('button', { name: /Re-Vote/ })).not.toBeInTheDocument();
   });
+  it('keys users-table rows by user id, so a row node survives an insert before it', () => {
+    const u = (name: string, isModerator = false) => ({ name, emoji: '', vote: null, isModerator, connected: true });
+    const base = roomState(true);
+    const socket = boot('/room/ABC?mod=key', {
+      ...base,
+      users: { mo: u('Mo', true), bob: u('Bob'), cy: u('Cy') },
+      myId: 'mo',
+    });
+    const bobRow = document.querySelector('tr[aria-label^="Bob,"]');
+    expect(bobRow).not.toBeNull();
+    act(() =>
+      socket.trigger('room:state', {
+        ...base,
+        users: { mo: u('Mo', true), bob: u('Bob'), cy: u('Cy'), al: u('Al') },
+        myId: 'mo',
+      }),
+    );
+    expect(document.querySelector('tr[aria-label^="Bob,"]')).toBe(bobRow);
+    const rows = Array.from(document.querySelectorAll('table[aria-label="Connected users"] tr[id^="user-"]'));
+    expect(rows.map((r) => r.id)).toEqual(['user-facilitator-0', 'user-voter-0', 'user-voter-1', 'user-voter-2']);
+    expect(rows.map((r) => (r.getAttribute('aria-label') ?? '').split(',')[0])).toEqual(['Mo', 'Al', 'Bob', 'Cy']);
+  });
 });

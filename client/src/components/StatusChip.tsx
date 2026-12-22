@@ -7,7 +7,7 @@ const PILL_COLOR: Record<PillKind, ChipColor> = { '': 'blue', good: 'green', war
 export function StatusChip({ id, pill }: { id: string; pill: Pill }) {
   return (
     <span aria-live="polite">
-      <Chip id={id} color={PILL_COLOR[pill.kind] ?? 'blue'}>
+      <Chip id={id} color={PILL_COLOR[pill.kind]}>
         {pill.text}
       </Chip>
     </span>

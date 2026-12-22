@@ -27,7 +27,7 @@ import {
 import {
   isJoinable,
   joinPayload,
-  getClientId as getStableClientId,
+  getClientId,
   loadDefaults,
   saveDefaults,
 } from '../../../public/session-identity.js';
@@ -51,18 +51,17 @@ import type {
   ToastKind,
 } from './types';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+// any[], not unknown[]: handlers declare their payload types, which unknown[] rejects under strictFunctionTypes.
 type SocketHandler = (...args: any[]) => void;
 
 /** The subset of the Socket.IO client socket the controller uses. */
 export interface RoomSocket {
   connected: boolean;
-  on(event: string, listener: (...args: any[]) => void): unknown;
-  off(event: string, listener?: (...args: any[]) => void): unknown;
-  emit(event: string, ...args: any[]): unknown;
+  on(event: string, listener: (...args: unknown[]) => void): unknown;
+  off(event: string, listener?: (...args: unknown[]) => void): unknown;
+  emit(event: string, ...args: unknown[]): unknown;
   connect?(): unknown;
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export interface RoomSnapshot {
   controls: ControlConfig;
@@ -134,7 +133,6 @@ export class RoomController {
   private joinButtonClicked = false;
   private roomCreated = false;
   private userJoined = false;
-  private isReconnecting = false;
   private shareRoomId: string | null = null;
 
   private started = false;
@@ -146,14 +144,10 @@ export class RoomController {
       this.resumeSessionIfDisconnected();
     }
   };
+  // No pagehide handler: a bfcache suspension keeps the session, and the server's
+  // disconnect grace period covers a real unload.
   private readonly onPageShow = () => {
     this.resumeSessionIfDisconnected();
-  };
-  private readonly onPageHide = (event: PageTransitionEvent) => {
-    // Backgrounded into bfcache (persisted) keeps the session for a seamless
-    // resume; a genuine unload needs no client action (the server's
-    // disconnect grace period handles intentional leaves).
-    if (event && event.persisted) return;
   };
 
   constructor({ socket, win = window }: RoomControllerOptions) {
@@ -222,7 +216,7 @@ export class RoomController {
 
     this.prefillRememberedDefaults();
     // Resolve (minting if needed) the per-tab clientId once on load.
-    this.getClientId();
+    getClientId();
 
     // Bootstrap: resume when a stored joined session exists, else fresh.
     const bootstrapEvent = this.hasStoredJoinedSession(this.s.currentRoom)
@@ -241,13 +235,13 @@ export class RoomController {
     this.onSocket('error', (payload?: { message?: string }) => {
       this.showToast(payload?.message || 'An error occurred', 'error');
     });
+    // K1: socket.io-client emits reconnect_failed only on the Manager, so this never fires in production; see docs/react-migration-plan.md section 10.
     this.onSocket('reconnect_failed', () => this.handleReconnectFailed());
     this.onSocket('room:created', (payload: { roomId: string; modKey: string }) => this.handleRoomCreated(payload));
     this.onSocket('room:state', (state: RoomState) => this.handleRoomState(state));
 
     this.win.document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.win.addEventListener('pageshow', this.onPageShow);
-    this.win.addEventListener('pagehide', this.onPageHide);
 
     // Initial enabled state so a remembered name enables the entry action.
     this.syncEntryEnabledFromName();
@@ -262,7 +256,6 @@ export class RoomController {
     this.socketHandlers.length = 0;
     this.win.document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.win.removeEventListener('pageshow', this.onPageShow);
-    this.win.removeEventListener('pagehide', this.onPageHide);
     this.timers.forEach((t) => this.win.clearTimeout(t));
     this.timers.clear();
     this.started = false;
@@ -326,6 +319,7 @@ export class RoomController {
 
   /* ---------- storage (app.js "Remember ..." sections) ---------- */
 
+  // K6: localStorage defaults are shared by all tabs, so another tab's name or emoji can leak in; see docs/react-migration-plan.md section 10.
   private prefillRememberedDefaults(): void {
     const { name, emoji } = loadDefaults();
     let nameVal = name;
@@ -364,12 +358,9 @@ export class RoomController {
   }
 
   private getStoredEmoji(): string {
-    return this.getStoredValue('flaps_emoji', (val) => (typeof val === 'string' ? val : null)) || '';
+    return this.getStoredValue('flaps_emoji') || '';
   }
 
-  private getClientId(): string {
-    return getStableClientId();
-  }
 
   private saveJoinedState(): void {
     try {
@@ -402,7 +393,10 @@ export class RoomController {
     return false;
   }
 
-  /** Local storage first, then the legacy sessionStorage flag. */
+  /**
+   * Local storage first, then the legacy sessionStorage flag.
+   * K5: a flag without a matching session record resumes into a blocked Join; see docs/react-migration-plan.md section 10.
+   */
   private hasStoredJoinedSession(room: string | null): boolean {
     if (!room) return false;
     const key = 'flaps_joined_' + room;
@@ -422,8 +416,9 @@ export class RoomController {
   private getStoredValue(key: string, validator: (val: string) => string | null = (val) => val): string | null {
     try {
       const value = this.win.sessionStorage.getItem(key);
-      if (value && validator(value)) {
-        return validator(value);
+      if (value) {
+        const result = validator(value);
+        if (result) return result;
       }
     } catch (err) {
       console.warn(`Failed to retrieve stored ${key}:`, err);
@@ -432,16 +427,11 @@ export class RoomController {
   }
 
   private getStoredRoomId(): string | null {
-    return this.getStoredValue('flaps_room_id', (val) => val || null);
+    return this.getStoredValue('flaps_room_id');
   }
 
   private getStoredUserName(): string | null {
-    return this.getStoredValue('flaps_user_name', (val) => {
-      if (typeof val === 'string' && val.trim()) {
-        return val.trim();
-      }
-      return null;
-    });
+    return this.getStoredValue('flaps_user_name', (val) => val.trim() || null);
   }
 
   private clearSessionData(): void {
@@ -465,8 +455,7 @@ export class RoomController {
   }
 
   private setRoomCreatedButton(): void {
-    this.patchControl('create', { enabled: false });
-    this.s.controls = { ...this.s.controls, create: { ...this.s.controls.create, label: 'Room Created' } };
+    this.s.controls = { ...this.s.controls, create: { ...this.s.controls.create, enabled: false, label: 'Room Created' } };
   }
 
   /* ---------- initial view ---------- */
@@ -489,6 +478,7 @@ export class RoomController {
     }
 
     if (hasModKey) {
+      // K4: presetting userJoined here means saveJoinedState never runs for a fresh facilitator tab; see docs/react-migration-plan.md section 10.
       this.s.mainVisible = true;
       this.s.footerVisible = true;
       this.roomCreated = true;
@@ -565,7 +555,7 @@ export class RoomController {
   }
 
   private resumeSessionIfDisconnected(): void {
-    if (this.s.currentRoom && this.socket && !this.socket.connected) {
+    if (this.s.currentRoom && !this.socket.connected) {
       try {
         if (typeof this.socket.connect === 'function') {
           this.socket.connect();
@@ -597,7 +587,6 @@ export class RoomController {
       this.handleParticipantReconnection();
     }
 
-    this.isReconnecting = false;
     this.updateReconnectionStatus();
     this.publish();
   }
@@ -605,7 +594,6 @@ export class RoomController {
   private handleDisconnect(reason: unknown): void {
     console.warn('[socket] disconnected', reason);
     // Quiet: pill only, no toast.
-    this.isReconnecting = true;
     this.setPill('modePill', 'Disconnected', 'warn');
     if (this.userJoined) this.machine.dispatch(EVENTS.SOCKET_DISCONNECT);
     this.publish();
@@ -613,7 +601,6 @@ export class RoomController {
 
   private handleReconnectFailed(): void {
     console.warn('[socket] reconnection attempts exhausted');
-    this.isReconnecting = false;
     if (!this.userJoined) {
       this.handleReconnectionFailure();
     }
@@ -765,7 +752,7 @@ export class RoomController {
         this.setLoading('create', false);
         this.publish();
       }
-    }, 5000);
+    }, RECONNECTION_TIMEOUT_MS);
   }
 
   join(): void {
@@ -832,7 +819,7 @@ export class RoomController {
 
     if (!this.s.currentRoom) return this.showToast('Join a room first', 'error');
     if (!last?.activeStoryId) return this.showToast('Set an active story first.', 'error');
-    if (!this.socket || !this.socket.connected) return this.showToast('Not connected to server', 'error');
+    if (!this.socket.connected) return this.showToast('Not connected to server', 'error');
 
     this.socket.emit('storyQueue:finalize', {
       roomId: this.s.currentRoom,
@@ -909,7 +896,7 @@ export class RoomController {
     const id = normalizeStoryId(storyId);
     if (!id) return this.showToast('Could not identify the story to re-vote', 'error');
     if (!this.s.currentRoom) return this.showToast('Join a room first', 'error');
-    if (!this.socket || !this.socket.connected) return this.showToast('Not connected to server', 'error');
+    if (!this.socket.connected) return this.showToast('Not connected to server', 'error');
 
     this.socket.emit('storyQueue:revote', { roomId: this.s.currentRoom, storyId: id }, (res?: { ok?: boolean; reason?: string }) => {
       if (res && res.ok === false) this.showToast(res.reason || 'Re-vote failed', 'error');
@@ -918,6 +905,7 @@ export class RoomController {
 
   /* ---------- share and export ---------- */
 
+  // K2: shows the success toast even when both copy methods failed; see docs/react-migration-plan.md section 10.
   async copyShareLink(): Promise<void> {
     if (!this.shareRoomId) return;
     const participant = `${this.win.location.origin}/room/${encodeURIComponent(this.shareRoomId)}`;
@@ -956,7 +944,6 @@ export class RoomController {
   private exportRoomId(): string | null {
     return this.s.roomState?.roomId || this.s.currentRoom;
   }
-
 
   exportPdf(): void {
     const queue = this.getQueueForExport();

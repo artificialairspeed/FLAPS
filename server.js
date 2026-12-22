@@ -138,18 +138,9 @@ function isFiniteNumberString(v) {
   return Number.isFinite(n);
 }
 
-function sanitizeString(str, maxLength, allowDashes = false, allowNumbers = false) {
-  const cleaned = String(str || "").trim();
-  // Remove special characters based on allowed character types
-  let pattern;
-  if (allowDashes && allowNumbers) {
-    pattern = /[^A-Za-z0-9\s\-]/g; // Jira # field: letters, numbers, spaces, dashes
-  } else if (allowNumbers) {
-    pattern = /[^A-Za-z0-9\s]/g; // Title: letters, numbers, spaces
-  } else {
-    pattern = /[^A-Za-z\s]/g; // Only letters and spaces
-  }
-  return cleaned.replace(pattern, '').slice(0, maxLength);
+// Jira # field: keeps letters, numbers, spaces and dashes.
+function sanitizeStoryNumber(str, maxLength) {
+  return String(str || "").trim().replace(/[^A-Za-z0-9\s\-]/g, '').slice(0, maxLength);
 }
 
 // Free-text sanitizer: allows any characters (including special characters).
@@ -612,7 +603,7 @@ function handleStoryQueueAdd(socket, { roomId, story } = {}) {
   const title = sanitizeFreeText(story?.title, MAX_STORY_TITLE_LENGTH); // Allow all characters
   if (!title) return;
 
-  const number = sanitizeString(story?.number, MAX_STORY_NUMBER_LENGTH, true, true); // Allow dashes and numbers for Jira #
+  const number = sanitizeStoryNumber(story?.number, MAX_STORY_NUMBER_LENGTH);
 
   room.storyQueue.push({
     id: randomId(8),
@@ -640,7 +631,7 @@ function handleStoryQueueEdit(socket, { roomId, storyId, story } = {}) {
   const title = sanitizeFreeText(story?.title, MAX_STORY_TITLE_LENGTH); // Allow all characters
   if (!title) return;
 
-  const number = sanitizeString(story?.number, MAX_STORY_NUMBER_LENGTH, true, true); // Allow dashes and numbers for Jira #
+  const number = sanitizeStoryNumber(story?.number, MAX_STORY_NUMBER_LENGTH);
 
   item.number = number;
   item.title = title;

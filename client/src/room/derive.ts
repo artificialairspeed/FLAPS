@@ -2,7 +2,7 @@
  * Pure derivations ported from the former public/app.js renderers. No DOM, no socket.
  */
 import { isFinalizedValue } from '../../../public/story-revote.js';
-import type { Metric, Phase, RoomState, Story, User, UserRole } from './types';
+import type { KeyedUser, Metric, Phase, RoomState, Story, User, UserRole } from './types';
 
 export interface VoteStats {
   min: number;
@@ -97,14 +97,15 @@ export function partitionStoryQueue(
 
 /** app.js renderUsers: moderators and voters, each sorted by name. */
 export function splitUsers(users: Record<string, User> | null | undefined): {
-  facilitators: User[];
-  voters: User[];
+  facilitators: KeyedUser[];
+  voters: KeyedUser[];
 } {
-  const facilitators: User[] = [];
-  const voters: User[] = [];
-  Object.values(users ?? {}).forEach((u) => {
-    if (u.isModerator) facilitators.push(u);
-    else voters.push(u);
+  const facilitators: KeyedUser[] = [];
+  const voters: KeyedUser[] = [];
+  Object.entries(users ?? {}).forEach(([id, u]) => {
+    const keyed = { ...u, id };
+    if (u.isModerator) facilitators.push(keyed);
+    else voters.push(keyed);
   });
   facilitators.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
   voters.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));

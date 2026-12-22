@@ -13,7 +13,7 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { App } from '../App';
 import { RoomController, type RoomSocket } from '../room/RoomController';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
+// any, not unknown: tests read payload fields directly, and unknown would add type errors in three test files.
 type Handler = (...args: any[]) => void;
 
 export interface SentMessage {
@@ -25,7 +25,6 @@ export interface SentMessage {
   ack: Handler | undefined;
   hasAck: boolean;
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export interface FakeSocket extends RoomSocket {
   connected: boolean;
@@ -173,10 +172,6 @@ export function queueList(kind: QueueSectionKind): HTMLElement | null {
   return document.querySelector<HTMLElement>(`ul[aria-label="${QUEUE_LIST_NAMES[kind]}"]`);
 }
 
-/** The section wrapping a queue list (heading, count badge and list). */
-export function queueSection(kind: QueueSectionKind): HTMLElement | null {
-  return queueList(kind)?.closest('section') ?? null;
-}
 
 /** The rendered count badge text of a queue section, or null when not rendered. */
 export function queueCount(kind: QueueSectionKind): string | null {

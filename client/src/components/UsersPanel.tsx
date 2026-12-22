@@ -8,7 +8,7 @@ import {
 } from '@jetstream/tables';
 import { splitUsers, userAriaLabel, userStatus } from '../room/derive';
 import { useRoom } from '../room/RoomContext';
-import type { User, UserRole } from '../room/types';
+import type { KeyedUser, UserRole } from '../room/types';
 
 const HEADER_OPTIONS: DataTableHeaderOption[] = [
   { id: 'user', title: 'User' },
@@ -25,9 +25,11 @@ export function UsersPanel() {
   const { facilitators, voters } = splitUsers(users);
   const count = Object.keys(users).length;
 
-  const rows: Array<{ user: User; role: UserRole; key: string }> = [
-    ...facilitators.map((user, i) => ({ user, role: 'facilitator' as const, key: `facilitator-${i}` })),
-    ...voters.map((user, i) => ({ user, role: 'voter' as const, key: `voter-${i}` })),
+  // React keys are user ids, so a row keeps its node when another user is inserted before it.
+  // Element ids stay positional, which also keeps clientIds out of the DOM.
+  const rows: Array<{ user: KeyedUser; role: UserRole; elementId: string }> = [
+    ...facilitators.map((user, i) => ({ user, role: 'facilitator' as const, elementId: `user-facilitator-${i}` })),
+    ...voters.map((user, i) => ({ user, role: 'voter' as const, elementId: `user-voter-${i}` })),
   ];
 
   return (
@@ -42,13 +44,12 @@ export function UsersPanel() {
       </div>
       <DataTable aria-label="Connected users" consolidated tall>
         <DataTableHeader dataTableHeaderOptions={HEADER_OPTIONS} />
-        {rows.map(({ user, role, key }) => (
+        {rows.map(({ user, role, elementId }) => (
           <DataTableRow
-            key={key}
-            id={`user-${key}`}
-            // ariaRowLabel only names the expand button; aria-label names the row itself.
+            key={user.id}
+            id={elementId}
+            // aria-label names the row.
             aria-label={userAriaLabel(user, phase, role)}
-            ariaRowLabel={userAriaLabel(user, phase, role)}
           >
             <DataTableColumn>
               <span className="flex items-center gap-2">

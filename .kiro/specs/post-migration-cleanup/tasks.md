@@ -107,7 +107,7 @@ Conventions used by every task:
     - _Preservation: dist/ byte-identical to step0, and the comment-stripped output of every changed code file equals BASE (design Preservation case 1)_
     - _Requirements: 2.1, 2.2, 3.1, 3.7, 3.11_
 
-  - [ ] 4.2 Step 2: update the plan and README, delete the obsolete spec, and add known-issue comments
+  - [x] 4.2 Step 2: update the plan and README, delete the obsolete spec, and add known-issue comments
     - `docs/react-migration-plan.md`, per design Step 2:
       - Status lines: write "Status: complete." and say that sections 1–3 and 5–8 are the plan as approved, kept as history, while sections 4, 9 and 10 are kept current with the code. Keep the 24-file, 186-test figure, labeled as the baseline when the plan was written.
       - Section 4: retitle it "UI mapping (FLAPS UI → Jetstream)", and name `.kiro/jetstream-manifest.json` (5.4.1) instead of `manifests/5.4.json`. Fix the Shell, section heading, queue action, voting deck, final points, users and reconnect-failure rows as the design lists, and check every other row against its component file.
@@ -123,7 +123,7 @@ Conventions used by every task:
       - K5 in the `hasStoredJoinedSession` doc comment
       - K6 at `prefillRememberedDefaults`
       - K3 gets no code comment, because the fix belongs upstream
-    - Design check (doc checklist): each section 4 row matches its component file; each plain element printed by `grep -nE "<(div|span|img|ul|li|dl|footer|main|section)[ >]" client/src/components/*.tsx` has a section 9 row; each section 9 claim about `app.css` matches the file; each README row matches `ls`; `ls .kiro/specs` shows four folders.
+    - Design check (doc checklist): each section 4 row matches its component file; each plain element printed by `grep -nE "<(div|span|img|ul|li|dl|footer|main|section)[ >]" client/src/components/*.tsx` has a section 9 row; each section 9 claim about `app.css` matches the file; each README row matches `ls`; `ls .kiro/specs` shows only `post-migration-cleanup`.
     - Design check (comment-only, code files): `strip-compare.mjs` reports no mismatch, and after the gate's build the `dist-hash.sh` output equals `dist-step0.txt`. Then delete `strip-compare.mjs` (last use).
     - Step gate as `step2`: the inventory equals `step1`.
     - Guarded by: the doc checklist, the comment-only check and the whole suite
@@ -132,7 +132,7 @@ Conventions used by every task:
     - _Preservation: no code token changes; the retained specs and .agents/ are unchanged; every known-issue trigger behaves as it does today_
     - _Requirements: 2.9, 2.10, 2.11, 2.12, 3.10, 3.15, 3.16_
 
-  - [ ] 4.3 Step 3: remove dead code, ESLint directives and the unneeded `any` types
+  - [x] 4.3 Step 3: remove dead code, ESLint directives and the unneeded `any` types
     - `client/src/room/RoomController.ts`:
       - Delete `onPageHide` and its `addEventListener('pagehide', ...)` and `removeEventListener('pagehide', ...)` calls. Next to `onPageShow`, note why leaving needs no handler: a bfcache suspension keeps the session, and the server's grace period covers a real unload.
       - Delete the `isReconnecting` field and its writes in `handleConnect`, `handleDisconnect` and `handleReconnectFailed`.
@@ -155,7 +155,7 @@ Conventions used by every task:
     - _Preservation: D-1 and D-2 find no difference; event names, payloads, storage, console output and exports are unchanged_
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.7, 3.8_
 
-  - [ ] 4.4 Step 4: simplify redundant logic
+  - [x] 4.4 Step 4: simplify redundant logic
     - `client/src/room/RoomController.ts`, per design Step 4:
       - `getStoredValue` calls the validator once and returns its result when it is truthy, else `null`. Keep the empty-value check before the validator, the try/catch and its warning: a missing key must never reach a validator, and D-1 compares `console.warn` calls.
       - `getStoredEmoji` and `getStoredRoomId` use the default validator. `getStoredUserName` passes `(val) => val.trim() || null`.
@@ -176,7 +176,7 @@ Conventions used by every task:
     - _Preservation: the same order of operations, emitted events, payloads, timer durations and toast text (D-1)_
     - _Requirements: 2.5, 3.1, 3.2, 3.3, 3.5, 3.7_
 
-  - [ ] 4.5 Step 5: key users-table rows by user id
+  - [x] 4.5 Step 5: key users-table rows by user id
     - First copy `$SCRATCH/checks/board-key-case.tsx` into `client/src/components/Board.test.tsx` unchanged. Run `npx vitest --run client/src/components/Board.test.tsx`, and confirm that the new case fails on the still-unfixed `UsersPanel` the same way it failed in task 2.
     - `client/src/room/types.ts`: add `KeyedUser`, a `User` plus `id`. The id is the user's key in `RoomState.users`: the clientId, or the socket id when a client sent none.
     - `client/src/room/derive.ts`: `splitUsers` iterates `Object.entries` and returns `KeyedUser` lists, with the same comparator and the same stable sort.

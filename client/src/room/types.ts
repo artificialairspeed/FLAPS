@@ -16,6 +16,11 @@ export interface User {
   connected: boolean;
 }
 
+/** A user plus `id`, its key in `RoomState.users`: the clientId, or the socket id when the client sent none. */
+export interface KeyedUser extends User {
+  id: string;
+}
+
 export interface Story {
   id: string;
   number: string;

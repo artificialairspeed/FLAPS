@@ -42,16 +42,20 @@ PORT=8080 npm start  # any other port
 | `client/index.html` | Vite entry HTML |
 | `client/public/` | Static images copied to the `dist/` root (icons, logos) |
 | `client/src/main.tsx`, `App.tsx` | Creates the socket and `RoomController`, mounts the Jetstream providers |
-| `client/src/room/` | `RoomController` (socket, session machine, storage, timers, toasts), types, constants, pure derivations, React context |
-| `client/src/components/` | Jetstream UI: shell, room bar, story queue, vote panel, users table |
+| `client/src/room/` | `RoomController` (socket, session machine, storage, timers, toasts), `socket.ts`, types, constants, pure derivations, React context |
+| `client/src/components/` | Jetstream UI: shell, footer, room bar, story queue, vote panel, metrics row, status chip, users table; the `useFitZoom` and `useJiraField` hooks; component tests |
 | `client/src/export/` | Printable PDF report builder |
-| `client/src/test/` | Test harness (fake socket) and the React component / property-based tests |
+| `client/src/test/` | Test harness (fake socket, page loads with and without React) and the UI, unit, exploration and property-based tests |
+| `client/src/styles/` | `app.css`: the layout rules no Jetstream utility covers |
 | `public/` | Shared pure ES modules used by both server and client (`session-identity.js`, `session-machine.js`, `story-revote.js`) and their tests. It is not served to browsers. |
-| `tests/` | Server unit, property-based, and integration tests |
+| `tests/` | Server unit, property-based, exploration and integration tests. Two integration tests drive the React client through the harness |
 | `e2e/` | Playwright end-to-end tests; config in `playwright.config.ts` |
-| `docs/react-migration-plan.md` | Migration design, Jetstream component mapping, and recorded layout exceptions |
+| `docs/react-migration-plan.md` | Migration record, current Jetstream component mapping, layout exceptions and known issues |
+| `docs/design-reference/` | TRIO screenshots and CSS-overview captures the look follows |
+| `.kiro/` | Specs, steering, skills, hooks and the Jetstream manifest |
 | `dist/` | Build output. Committed, because Railway cannot build the client (see Deployment) |
 | `Dockerfile` | Railway image: production dependencies, `server.js`, `public/`, and the committed `dist/` |
+| `.dockerignore` | Keeps sources, tests, docs and local state out of the Docker build context |
 
 ## Deployment
 Railway builds the `Dockerfile`. It runs `npm ci --omit=dev`, which installs only
