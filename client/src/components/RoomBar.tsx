@@ -3,10 +3,10 @@ import { useEffect, useRef } from 'react';
 import { EMOJI_GROUPS } from '../room/constants';
 import { useRoom } from '../room/RoomContext';
 
-// Grouped by Unicode category; the label carries the emoji name so search works by name.
+// Grouped by Unicode category; each option shows only the emoji, with no text name.
 const EMOJI_OPTIONS = EMOJI_GROUPS.map((g) => ({
   label: g.name,
-  options: g.emojis.map((e): NormalizedDropdown => ({ value: e.emoji, label: `${e.emoji} ${e.name}` })),
+  options: g.emojis.map((e): NormalizedDropdown => ({ value: e.emoji, label: e.emoji })),
 }));
 
 /** Emoji, name, Create/Join and Share; every control is driven by snap.controls. */
