@@ -1,5 +1,5 @@
 /**
- * Pure derivations ported from public/app.js renderers. No DOM, no socket.
+ * Pure derivations ported from the former public/app.js renderers. No DOM, no socket.
  */
 import { isFinalizedValue } from '../../../public/story-revote.js';
 import type { Metric, Phase, RoomState, Story, User, UserRole } from './types';

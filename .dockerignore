@@ -1,0 +1,16 @@
+.git
+.agents
+.kiro
+.vscode
+node_modules
+client
+docs
+e2e
+tests
+public/tests
+test-results
+playwright-report
+coverage
+.env
+.env.*
+.rooms-state.json

@@ -1,6 +1,6 @@
 # FLAPS → React + Jetstream migration plan
 
-Status: DRAFT for approval. Branch: `react-migration` (off `main` @ a468e25).
+Status: COMPLETED (shipped in 10854e5; kept for historical reference). Branch: `react-migration` (off `main` @ a468e25).
 Baseline: 24 test files, 186 tests, all passing.
 
 ## 1. Goal and constraints

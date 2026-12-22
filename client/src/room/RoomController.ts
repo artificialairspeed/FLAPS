@@ -1,5 +1,5 @@
 /**
- * RoomController: the framework-agnostic port of public/app.js.
+ * RoomController: the framework-agnostic port of the former public/app.js (removed in the React migration).
  *
  * Owns the socket, the session state machine, storage, timers and toasts, and
  * publishes an immutable snapshot for React (useSyncExternalStore via
