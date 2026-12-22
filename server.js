@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { Server } from "socket.io";
+import { createRequire } from "module";
 // Pure re-vote core, shared verbatim with the browser (served from public/), so
 // client and server hold one definition of "finalized" and one transition.
 import { applyRevote } from "./public/story-revote.js";
@@ -34,14 +35,10 @@ const MAX_NAME_LENGTH = 20;
 const MAX_STORY_NUMBER_LENGTH = 12;
 const MAX_STORY_TITLE_LENGTH = 100;
 
-// Whitelist of emojis a user may pick when joining. Must match the options
-// offered in client/src/room/constants.ts. Anything else is rejected (empty string = none).
-const ALLOWED_EMOJIS = new Set([
-  "🙂",
-  "😀", "😎", "🤓", "🤩", "🥳", "🚀", "🔥", "⭐", "🌈", "🦄",
-  "🐱", "🐶", "🦊", "🐼", "🐸", "🦁", "🐧", "🦉", "🐢", "🍕",
-  "🎸", "🎉", "🏆"
-]);
+// Whitelist of emojis a user may pick when joining: the full Unicode set from
+// unicode-emoji-json, the same source client/src/room/constants.ts uses.
+// Anything else is rejected (empty string = none).
+const ALLOWED_EMOJIS = new Set(createRequire(import.meta.url)("unicode-emoji-json/data-ordered-emoji.json"));
 
 // Return the emoji only if it is in the allowed set, otherwise empty string.
 function sanitizeEmoji(emoji) {

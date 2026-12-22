@@ -42,9 +42,9 @@ function state(extra: Partial<RoomState> = {}): RoomState {
 
 describe('constants', () => {
   it('offers the 24 server-allowed emojis starting with 🙂', () => {
-    expect(EMOJIS).toHaveLength(24);
+    expect(EMOJIS.length).toBeGreaterThan(1000);
     expect(EMOJIS[0]).toBe('🙂');
-    expect(new Set(EMOJIS).size).toBe(24);
+    expect(new Set(EMOJIS).size).toBe(EMOJIS.length);
   });
 });
 
@@ -127,6 +127,8 @@ describe('users', () => {
     });
     expect(facilitators.map((u) => u.name)).toEqual(['Mod']);
     expect(voters.map((u) => u.name)).toEqual(['Amy', 'Zed']);
+    expect(facilitators.map((u) => u.id)).toEqual(['z']);
+    expect(voters.map((u) => u.id)).toEqual(['y', 'x']);
   });
 
   it('derives status text and aria label', () => {

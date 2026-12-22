@@ -1,9 +1,13 @@
 import { Button, Dropdown, Input, type NormalizedDropdown } from '@jetstream/core';
 import { useEffect, useRef } from 'react';
-import { EMOJIS } from '../room/constants';
+import { EMOJI_GROUPS } from '../room/constants';
 import { useRoom } from '../room/RoomContext';
 
-const EMOJI_OPTIONS: NormalizedDropdown[] = EMOJIS.map((e) => ({ value: e, label: e }));
+// Grouped by Unicode category; the label carries the emoji name so search works by name.
+const EMOJI_OPTIONS = EMOJI_GROUPS.map((g) => ({
+  label: g.name,
+  options: g.emojis.map((e): NormalizedDropdown => ({ value: e.emoji, label: `${e.emoji} ${e.name}` })),
+}));
 
 /** Emoji, name, Create/Join and Share; every control is driven by snap.controls. */
 export function RoomBar() {
@@ -24,6 +28,7 @@ export function RoomBar() {
             id="emoji"
             label="Choose your emoji"
             options={EMOJI_OPTIONS}
+            allowSearch
             value={snap.emoji ? { value: snap.emoji, label: snap.emoji } : null}
             disabled={!controls.emoji.enabled}
             onChange={(option) => {

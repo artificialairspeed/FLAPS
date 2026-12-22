@@ -24,6 +24,7 @@
 
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
+import { createRequire } from 'module';
 import { isFinalizedValue, normalizeStoryId } from '../story-revote.js';
 
 /** Iterations every property in this file runs at. */
@@ -1224,12 +1225,9 @@ describe('clear-revote-finalized-story: the pure re-vote reducer', () => {
  * Emoji whitelist mirroring `ALLOWED_EMOJIS` in `server.js`, needed because the
  * restore path sanitizes every stored emoji through it.
  */
-const ALLOWED_EMOJIS = new Set([
-  '🙂',
-  '😀', '😎', '🤓', '🤩', '🥳', '🚀', '🔥', '⭐', '🌈', '🦄',
-  '🐱', '🐶', '🦊', '🐼', '🐸', '🦁', '🐧', '🦉', '🐢', '🍕',
-  '🎸', '🎉', '🏆'
-]);
+const ALLOWED_EMOJIS = new Set(
+  createRequire(import.meta.url)('unicode-emoji-json/data-ordered-emoji.json'),
+);
 
 /**
  * Mirror of `server.js`'s `sanitizeEmoji`.
